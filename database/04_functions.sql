@@ -1,0 +1,385 @@
+-- ============================================================================
+--  04 - FUNCTIONS & PROCEDURES
+--  Isi   : 1. dasar (avgrating, regisstudent)  2. helper  3. CRUD
+--  Bisa dijalankan ulang kapan saja (CREATE OR REPLACE).
+-- ============================================================================
+
+BEGIN;
+
+-- ============================================================================
+-- 1. FUNCTION & PROCEDURE DASAR
+-- ============================================================================
+
+-- Rata-rata rating seorang tutor dari seluruh sesi yang diajarnya
+CREATE OR REPLACE FUNCTION avgrating(tutorid VARCHAR)
+RETURNS NUMERIC
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    avg_score DECIMAL(4, 2);
+BEGIN
+    SELECT AVG(f.rating)
+    INTO avg_score
+    FROM tutor t
+    JOIN session s  ON s.tutor_id   = t.tutor_id
+    JOIN regis r    ON r.session_id = s.session_id
+    JOIN feedback f ON f.regis_id   = r.regis_id
+    WHERE t.tutor_id = tutorid;
+
+    RETURN avg_score;
+END;
+$$;
+
+-- Mendaftarkan student ke sebuah sesi.
+-- Status awal 'Confirmed'; trigger trg_regis_capacity (05_triggers.sql)
+-- mengubahnya menjadi 'Waiting List' jika kuota sesi sudah penuh.
+CREATE OR REPLACE PROCEDURE regisstudent(
+    IN regisid    VARCHAR,
+    IN studentid  VARCHAR,
+    IN sessionid  VARCHAR
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO regis (regis_id, student_id, session_id, regis_date, status)
+    VALUES (regisid, studentid, sessionid, CURRENT_TIMESTAMP, 'Confirmed');
+END;
+$$;
+
+
+-- ============================================================================
+-- 2. HELPER
+-- ============================================================================
+
+-- Kuota efektif sebuah sesi = yang terkecil antara max_capacity sesi dan kapasitas ruangan
+CREATE OR REPLACE FUNCTION fn_session_limit(p_session_id VARCHAR)
+RETURNS INTEGER
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT LEAST(s.max_capacity, r.capacity)
+    FROM session s
+    LEFT JOIN room r ON r.room_id = s.room_id
+    WHERE s.session_id = p_session_id;
+$$;
+
+
+-- ============================================================================
+-- 3. CRUD
+--    Create / Update / Delete -> PROCEDURE (CALL sp_xxx(...))
+--    Read                     -> FUNCTION  (SELECT * FROM fn_get_xxx(...))
+-- ============================================================================
+
+-- ---------------------------------------------------------------- STUDENT --
+CREATE OR REPLACE PROCEDURE sp_student_insert(
+    p_student_id VARCHAR, p_full_name VARCHAR, p_email VARCHAR,
+    p_phone_number VARCHAR, p_major_id VARCHAR, p_binusian_year INTEGER
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO student (student_id, full_name, email, phone_number, major_id, binusian_year)
+    VALUES (p_student_id, p_full_name, p_email, p_phone_number, p_major_id, p_binusian_year);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_student_update(
+    p_student_id VARCHAR, p_full_name VARCHAR, p_email VARCHAR,
+    p_phone_number VARCHAR, p_major_id VARCHAR, p_binusian_year INTEGER
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE student
+    SET full_name = p_full_name,
+        email = p_email,
+        phone_number = p_phone_number,
+        major_id = p_major_id,
+        binusian_year = p_binusian_year
+    WHERE student_id = p_student_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Student % tidak ditemukan', p_student_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_student_delete(p_student_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM student WHERE student_id = p_student_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Student % tidak ditemukan', p_student_id;
+    END IF;
+END;
+$$;
+
+-- p_student_id NULL = semua student
+CREATE OR REPLACE FUNCTION fn_get_student(p_student_id VARCHAR DEFAULT NULL)
+RETURNS TABLE (
+    student_id VARCHAR, full_name VARCHAR, email VARCHAR,
+    phone_number VARCHAR, major_name VARCHAR, binusian_year INTEGER
+)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT s.student_id, s.full_name, s.email, s.phone_number, m.major_name, s.binusian_year
+    FROM student s
+    JOIN major m ON m.major_id = s.major_id
+    WHERE p_student_id IS NULL OR s.student_id = p_student_id
+    ORDER BY s.student_id;
+$$;
+
+
+-- ---------------------------------------------------------------- SESSION --
+CREATE OR REPLACE PROCEDURE sp_session_insert(
+    p_session_id VARCHAR, p_tutor_id VARCHAR, p_subject_id VARCHAR, p_room_id VARCHAR,
+    p_topic_title VARCHAR, p_session_date TIMESTAMP, p_max_capacity INTEGER DEFAULT 30
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO session (session_id, tutor_id, subject_id, room_id, topic_title, session_date, max_capacity)
+    VALUES (p_session_id, p_tutor_id, p_subject_id, p_room_id, p_topic_title, p_session_date, p_max_capacity);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_session_update(
+    p_session_id VARCHAR, p_tutor_id VARCHAR, p_subject_id VARCHAR, p_room_id VARCHAR,
+    p_topic_title VARCHAR, p_session_date TIMESTAMP, p_max_capacity INTEGER
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE session
+    SET tutor_id = p_tutor_id,
+        subject_id = p_subject_id,
+        room_id = p_room_id,
+        topic_title = p_topic_title,
+        session_date = p_session_date,
+        max_capacity = p_max_capacity
+    WHERE session_id = p_session_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Session % tidak ditemukan', p_session_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_session_delete(p_session_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM session WHERE session_id = p_session_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Session % tidak ditemukan', p_session_id;
+    END IF;
+END;
+$$;
+
+-- Daftar peserta sebuah sesi beserta status registrasi & absensinya
+CREATE OR REPLACE FUNCTION fn_get_session_participants(p_session_id VARCHAR)
+RETURNS TABLE (
+    regis_id VARCHAR, student_id VARCHAR, full_name VARCHAR,
+    regis_status VARCHAR, attendance_status VARCHAR, rating INTEGER
+)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT r.regis_id, st.student_id, st.full_name, r.status, a.status, f.rating
+    FROM regis r
+    JOIN student st       ON st.student_id = r.student_id
+    LEFT JOIN attendance a ON a.regis_id = r.regis_id
+    LEFT JOIN feedback f   ON f.regis_id = r.regis_id
+    WHERE r.session_id = p_session_id
+    ORDER BY r.regis_date, r.regis_id;
+$$;
+
+
+-- -------------------------------------------------------- LEARNING MATERIAL --
+CREATE OR REPLACE PROCEDURE sp_material_insert(
+    p_material_id VARCHAR, p_session_id VARCHAR, p_title VARCHAR,
+    p_material_type VARCHAR, p_material_url VARCHAR DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO learning_material (material_id, session_id, title, material_type, material_url)
+    VALUES (p_material_id, p_session_id, p_title, p_material_type, p_material_url);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_material_update(
+    p_material_id VARCHAR, p_title VARCHAR, p_material_type VARCHAR, p_material_url VARCHAR
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE learning_material
+    SET title = p_title,
+        material_type = p_material_type,
+        material_url = p_material_url
+    WHERE material_id = p_material_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Material % tidak ditemukan', p_material_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_material_delete(p_material_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM learning_material WHERE material_id = p_material_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Material % tidak ditemukan', p_material_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fn_get_materials(p_session_id VARCHAR)
+RETURNS TABLE (material_id VARCHAR, title VARCHAR, material_type VARCHAR, material_url VARCHAR)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT lm.material_id, lm.title, lm.material_type, lm.material_url
+    FROM learning_material lm
+    WHERE lm.session_id = p_session_id
+    ORDER BY lm.material_id;
+$$;
+
+
+-- ------------------------------------------------------------------ REGIS --
+-- Create : CALL regisstudent(regis_id, student_id, session_id)   (didefinisikan di bagian 1 file ini)
+
+CREATE OR REPLACE PROCEDURE sp_regis_update_status(p_regis_id VARCHAR, p_status VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE regis SET status = p_status WHERE regis_id = p_regis_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Registrasi % tidak ditemukan', p_regis_id;
+    END IF;
+END;
+$$;
+
+-- Pembatalan (delete) -> trigger akan menaikkan antrian Waiting List
+CREATE OR REPLACE PROCEDURE sp_regis_cancel(p_regis_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM regis WHERE regis_id = p_regis_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Registrasi % tidak ditemukan', p_regis_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fn_get_student_regis(p_student_id VARCHAR)
+RETURNS TABLE (
+    regis_id VARCHAR, session_id VARCHAR, topic_title VARCHAR,
+    session_date TIMESTAMP, regis_status VARCHAR
+)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT r.regis_id, se.session_id, se.topic_title, se.session_date, r.status
+    FROM regis r
+    JOIN session se ON se.session_id = r.session_id
+    WHERE r.student_id = p_student_id
+    ORDER BY se.session_date;
+$$;
+
+
+-- ------------------------------------------------------------- ATTENDANCE --
+CREATE OR REPLACE PROCEDURE sp_attendance_insert(
+    p_attendance_id VARCHAR, p_regis_id VARCHAR, p_status VARCHAR,
+    p_check_in_time TIMESTAMP DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO attendance (attendance_id, regis_id, check_in_time, status)
+    VALUES (p_attendance_id, p_regis_id, p_check_in_time, p_status);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_attendance_update(
+    p_attendance_id VARCHAR, p_status VARCHAR, p_check_in_time TIMESTAMP
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE attendance
+    SET status = p_status,
+        check_in_time = p_check_in_time
+    WHERE attendance_id = p_attendance_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Attendance % tidak ditemukan', p_attendance_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_attendance_delete(p_attendance_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM attendance WHERE attendance_id = p_attendance_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Attendance % tidak ditemukan', p_attendance_id;
+    END IF;
+END;
+$$;
+
+
+-- --------------------------------------------------------------- FEEDBACK --
+CREATE OR REPLACE PROCEDURE sp_feedback_insert(
+    p_feedback_id VARCHAR, p_regis_id VARCHAR, p_rating INTEGER, p_comments TEXT DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO feedback (feedback_id, regis_id, rating, comments)
+    VALUES (p_feedback_id, p_regis_id, p_rating, p_comments);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_feedback_update(
+    p_feedback_id VARCHAR, p_rating INTEGER, p_comments TEXT
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE feedback
+    SET rating = p_rating,
+        comments = p_comments
+    WHERE feedback_id = p_feedback_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Feedback % tidak ditemukan', p_feedback_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_feedback_delete(p_feedback_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM feedback WHERE feedback_id = p_feedback_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Feedback % tidak ditemukan', p_feedback_id;
+    END IF;
+END;
+$$;
+
+COMMIT;

@@ -1,0 +1,36 @@
+-- ============================================================================
+--  03 - VIEWS
+--  Bisa dijalankan ulang kapan saja (CREATE OR REPLACE).
+-- ============================================================================
+
+BEGIN;
+
+-- ============================================================================
+-- VIEW
+-- ============================================================================
+
+CREATE OR REPLACE VIEW v_session_summary AS
+SELECT
+    se.session_id,
+    se.topic_title,
+    sb.subject_name,
+    t.full_name                       AS tutor,
+    rm.room_name,
+    se.session_date,
+    COUNT(DISTINCT r.regis_id)        AS jumlah_pendaftar,
+    ROUND(AVG(f.rating), 2)           AS rata_rata_rating
+FROM session se
+JOIN subject sb      ON sb.subject_id = se.subject_id
+JOIN tutor t         ON t.tutor_id    = se.tutor_id
+LEFT JOIN room rm    ON rm.room_id    = se.room_id
+LEFT JOIN regis r    ON r.session_id  = se.session_id
+LEFT JOIN feedback f ON f.regis_id    = r.regis_id
+GROUP BY
+    se.session_id,
+    se.topic_title,
+    sb.subject_name,
+    t.full_name,
+    rm.room_name,
+    se.session_date;
+
+COMMIT;
