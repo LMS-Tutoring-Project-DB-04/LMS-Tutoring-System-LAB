@@ -2,8 +2,10 @@ const express = require('express');
 const cors = require('cors');
 const pool = require('./config/db');
 const errorHandler = require('./middlewares/errorHandler');
+
 const masterRoutes = require('./routes/masterRoutes');
-const userRoutes = require('./routes/userRoutes'); // <-- 1. Import di atas
+const userRoutes = require('./routes/userRoutes');
+const sessionRoutes = require('./routes/sessionRoutes');
 
 const app = express();
 
@@ -24,23 +26,10 @@ app.get('/api/health', async (req, res, next) => {
   }
 });
 
-// Sementara biarkan /api/sessions di sini sampai Batch 3 dipindah ke sessionRoutes.js
-app.get('/api/sessions', async (req, res, next) => {
-  try {
-    const result = await pool.query('SELECT * FROM v_session_summary ORDER BY session_date');
-    res.json({
-      success: true,
-      count: result.rowCount,
-      data: result.rows,
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
 // Daftarkan Routes
 app.use('/api', masterRoutes);
-app.use('/api', userRoutes); // <-- 2. Pasang di bawah
+app.use('/api', userRoutes);
+app.use('/api', sessionRoutes);
 
 // Error handler paling bawah
 app.use(errorHandler);
