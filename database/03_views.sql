@@ -18,7 +18,9 @@ SELECT
     rm.room_name,
     se.session_date,
     COUNT(DISTINCT r.regis_id)        AS jumlah_pendaftar,
-    ROUND(AVG(f.rating), 2)           AS rata_rata_rating
+    ROUND(AVG(f.rating), 2)           AS rata_rata_rating,
+    se.max_capacity,
+    LEAST(se.max_capacity, rm.capacity) AS kuota_efektif
 FROM session se
 JOIN subject sb      ON sb.subject_id = se.subject_id
 JOIN tutor t         ON t.tutor_id    = se.tutor_id
@@ -31,6 +33,8 @@ GROUP BY
     sb.subject_name,
     t.full_name,
     rm.room_name,
-    se.session_date;
+    se.session_date,
+    se.max_capacity,
+    rm.capacity;
 
 COMMIT;

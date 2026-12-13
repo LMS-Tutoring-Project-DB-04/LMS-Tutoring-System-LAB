@@ -1,6 +1,6 @@
 -- ============================================================================
 --  04 - FUNCTIONS & PROCEDURES
---  Isi   : 1. dasar (avgrating, regisstudent)  2. helper  3. CRUD
+--  Isi   : 1. dasar (avgrating, regisstudent)  2. helper  3. CRUD lengkap (11 entitas)
 --  Bisa dijalankan ulang kapan saja (CREATE OR REPLACE).
 -- ============================================================================
 
@@ -69,6 +69,259 @@ $$;
 --    Create / Update / Delete -> PROCEDURE (CALL sp_xxx(...))
 --    Read                     -> FUNCTION  (SELECT * FROM fn_get_xxx(...))
 -- ============================================================================
+
+-- ------------------------------------------------------------------ MAJOR --
+CREATE OR REPLACE PROCEDURE sp_major_insert(p_major_id VARCHAR, p_major_name VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO major (major_id, major_name) VALUES (p_major_id, p_major_name);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_major_update(p_major_id VARCHAR, p_major_name VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE major SET major_name = p_major_name WHERE major_id = p_major_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Major % tidak ditemukan', p_major_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_major_delete(p_major_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM major WHERE major_id = p_major_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Major % tidak ditemukan', p_major_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fn_get_major(p_major_id VARCHAR DEFAULT NULL)
+RETURNS TABLE (major_id VARCHAR, major_name VARCHAR)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT m.major_id, m.major_name
+    FROM major m
+    WHERE p_major_id IS NULL OR m.major_id = p_major_id
+    ORDER BY m.major_id;
+$$;
+
+
+-- ------------------------------------------------------------------- ROOM --
+CREATE OR REPLACE PROCEDURE sp_room_insert(
+    p_room_id VARCHAR, p_room_name VARCHAR, p_building VARCHAR, p_capacity INTEGER
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO room (room_id, room_name, building, capacity)
+    VALUES (p_room_id, p_room_name, p_building, p_capacity);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_room_update(
+    p_room_id VARCHAR, p_room_name VARCHAR, p_building VARCHAR, p_capacity INTEGER
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE room
+    SET room_name = p_room_name,
+        building  = p_building,
+        capacity  = p_capacity
+    WHERE room_id = p_room_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Room % tidak ditemukan', p_room_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_room_delete(p_room_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM room WHERE room_id = p_room_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Room % tidak ditemukan', p_room_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fn_get_room(p_room_id VARCHAR DEFAULT NULL)
+RETURNS TABLE (room_id VARCHAR, room_name VARCHAR, building VARCHAR, capacity INTEGER)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT r.room_id, r.room_name, r.building, r.capacity
+    FROM room r
+    WHERE p_room_id IS NULL OR r.room_id = p_room_id
+    ORDER BY r.room_id;
+$$;
+
+
+-- ---------------------------------------------------------------- SUBJECT --
+CREATE OR REPLACE PROCEDURE sp_subject_insert(p_subject_id VARCHAR, p_subject_name VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO subject (subject_id, subject_name) VALUES (p_subject_id, p_subject_name);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_subject_update(p_subject_id VARCHAR, p_subject_name VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE subject SET subject_name = p_subject_name WHERE subject_id = p_subject_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Subject % tidak ditemukan', p_subject_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_subject_delete(p_subject_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM subject WHERE subject_id = p_subject_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Subject % tidak ditemukan', p_subject_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fn_get_subject(p_subject_id VARCHAR DEFAULT NULL)
+RETURNS TABLE (subject_id VARCHAR, subject_name VARCHAR)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT s.subject_id, s.subject_name
+    FROM subject s
+    WHERE p_subject_id IS NULL OR s.subject_id = p_subject_id
+    ORDER BY s.subject_id;
+$$;
+
+
+-- ---------------------------------------------------------- TUTOR MANAGER --
+CREATE OR REPLACE PROCEDURE sp_manager_insert(
+    p_manager_id VARCHAR, p_full_name VARCHAR, p_email VARCHAR, p_phone_number VARCHAR DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO tutor_manager (manager_id, full_name, email, phone_number)
+    VALUES (p_manager_id, p_full_name, p_email, p_phone_number);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_manager_update(
+    p_manager_id VARCHAR, p_full_name VARCHAR, p_email VARCHAR, p_phone_number VARCHAR
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE tutor_manager
+    SET full_name    = p_full_name,
+        email        = p_email,
+        phone_number = p_phone_number
+    WHERE manager_id = p_manager_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Tutor Manager % tidak ditemukan', p_manager_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_manager_delete(p_manager_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM tutor_manager WHERE manager_id = p_manager_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Tutor Manager % tidak ditemukan', p_manager_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fn_get_manager(p_manager_id VARCHAR DEFAULT NULL)
+RETURNS TABLE (manager_id VARCHAR, full_name VARCHAR, email VARCHAR, phone_number VARCHAR)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT tm.manager_id, tm.full_name, tm.email, tm.phone_number
+    FROM tutor_manager tm
+    WHERE p_manager_id IS NULL OR tm.manager_id = p_manager_id
+    ORDER BY tm.manager_id;
+$$;
+
+
+-- ------------------------------------------------------------------ TUTOR --
+CREATE OR REPLACE PROCEDURE sp_tutor_insert(
+    p_tutor_id VARCHAR, p_manager_id VARCHAR, p_full_name VARCHAR,
+    p_phone_number VARCHAR, p_expertise VARCHAR
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO tutor (tutor_id, manager_id, full_name, phone_number, expertise)
+    VALUES (p_tutor_id, p_manager_id, p_full_name, p_phone_number, p_expertise);
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_tutor_update(
+    p_tutor_id VARCHAR, p_manager_id VARCHAR, p_full_name VARCHAR,
+    p_phone_number VARCHAR, p_expertise VARCHAR
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    UPDATE tutor
+    SET manager_id   = p_manager_id,
+        full_name    = p_full_name,
+        phone_number = p_phone_number,
+        expertise    = p_expertise
+    WHERE tutor_id = p_tutor_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Tutor % tidak ditemukan', p_tutor_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE sp_tutor_delete(p_tutor_id VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM tutor WHERE tutor_id = p_tutor_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Tutor % tidak ditemukan', p_tutor_id;
+    END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fn_get_tutor(p_tutor_id VARCHAR DEFAULT NULL)
+RETURNS TABLE (
+    tutor_id VARCHAR, manager_id VARCHAR, manager_name VARCHAR,
+    full_name VARCHAR, phone_number VARCHAR, expertise VARCHAR
+)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT t.tutor_id, t.manager_id, tm.full_name AS manager_name,
+           t.full_name, t.phone_number, t.expertise
+    FROM tutor t
+    LEFT JOIN tutor_manager tm ON tm.manager_id = t.manager_id
+    WHERE p_tutor_id IS NULL OR t.tutor_id = p_tutor_id
+    ORDER BY t.tutor_id;
+$$;
+
 
 -- ---------------------------------------------------------------- STUDENT --
 CREATE OR REPLACE PROCEDURE sp_student_insert(
