@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const pool = require('./config/db');
 const errorHandler = require('./middlewares/errorHandler');
-
+const masterRoutes = require('./routes/masterRoutes');
 const app = express();
 
 // Middleware dasar
