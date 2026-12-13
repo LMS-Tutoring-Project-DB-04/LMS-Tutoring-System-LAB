@@ -37,6 +37,7 @@ app.get('/api/sessions', async (req, res, next) => {
   }
 });
 
+app.use('/api', masterRoutes);
 // Middleware penangkap error (wajib diletakkan paling bawah)
 app.use(errorHandler);
 
