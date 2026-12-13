@@ -3,13 +3,14 @@ const cors = require('cors');
 const pool = require('./config/db');
 const errorHandler = require('./middlewares/errorHandler');
 const masterRoutes = require('./routes/masterRoutes');
+const userRoutes = require('./routes/userRoutes'); // <-- 1. Import di atas
+
 const app = express();
 
-// Middleware dasar
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173' }));
 app.use(express.json());
 
-// 1. Cek kesehatan server & koneksi database
+// Health check
 app.get('/api/health', async (req, res, next) => {
   try {
     const result = await pool.query('SELECT NOW() AS server_time');
@@ -23,7 +24,7 @@ app.get('/api/health', async (req, res, next) => {
   }
 });
 
-// 2. Tes ambil data dari View v_session_summary
+// Sementara biarkan /api/sessions di sini sampai Batch 3 dipindah ke sessionRoutes.js
 app.get('/api/sessions', async (req, res, next) => {
   try {
     const result = await pool.query('SELECT * FROM v_session_summary ORDER BY session_date');
@@ -37,8 +38,11 @@ app.get('/api/sessions', async (req, res, next) => {
   }
 });
 
+// Daftarkan Routes
 app.use('/api', masterRoutes);
-// Middleware penangkap error (wajib diletakkan paling bawah)
+app.use('/api', userRoutes); // <-- 2. Pasang di bawah
+
+// Error handler paling bawah
 app.use(errorHandler);
 
 module.exports = app;
