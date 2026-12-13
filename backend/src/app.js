@@ -6,6 +6,7 @@ const errorHandler = require('./middlewares/errorHandler');
 const masterRoutes = require('./routes/masterRoutes');
 const userRoutes = require('./routes/userRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
+const transactionRoutes = require('./routes/transactionRoutes');
 
 const app = express();
 
@@ -26,10 +27,11 @@ app.get('/api/health', async (req, res, next) => {
   }
 });
 
-// Daftarkan Routes
+// Daftarkan seluruh 4 kelompok Routes
 app.use('/api', masterRoutes);
 app.use('/api', userRoutes);
 app.use('/api', sessionRoutes);
+app.use('/api', transactionRoutes);
 
 // Error handler paling bawah
 app.use(errorHandler);
