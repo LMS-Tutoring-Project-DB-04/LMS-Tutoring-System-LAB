@@ -8,35 +8,34 @@ import {
   Database,
   FileBarChart2,
   LogOut,
-  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 
 const MENU_BY_ROLE = {
   student: [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/sessions', label: 'Katalog Sesi', icon: BookOpen },
-    { to: '/my-registrations', label: 'Jadwal & Riwayat Saya', icon: CalendarCheck },
+    { to: '/dashboard', code: 'CH.01', label: 'Chapter Select', icon: LayoutDashboard },
+    { to: '/sessions', code: 'CH.02', label: 'Katalog Sesi', icon: BookOpen },
+    { to: '/my-registrations', code: 'CH.03', label: 'Jurnal & Jadwal Saya', icon: CalendarCheck },
   ],
   tutor: [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/sessions', label: 'Semua Sesi', icon: BookOpen },
-    { to: '/tutor/sessions', label: 'Jadwal Mengajar Saya', icon: GraduationCap },
-    { to: '/reports', label: 'Laporan Sesi', icon: FileBarChart2 },
+    { to: '/dashboard', code: 'CH.01', label: 'Chapter Select', icon: LayoutDashboard },
+    { to: '/sessions', code: 'CH.02', label: 'Semua Sesi', icon: BookOpen },
+    { to: '/tutor/sessions', code: 'CH.03', label: 'Jadwal Mengajar', icon: GraduationCap },
+    { to: '/reports', code: 'CH.04', label: 'Laporan Sesi', icon: FileBarChart2 },
   ],
   admin: [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/sessions', label: 'Katalog Sesi', icon: BookOpen },
-    { to: '/admin/sessions', label: 'Kelola Jadwal Sesi', icon: Settings },
-    { to: '/admin/master', label: 'Data Master', icon: Database },
-    { to: '/reports', label: 'Laporan Sesi', icon: FileBarChart2 },
+    { to: '/dashboard', code: 'CH.01', label: 'Chapter Select', icon: LayoutDashboard },
+    { to: '/sessions', code: 'CH.02', label: 'Katalog Sesi', icon: BookOpen },
+    { to: '/admin/sessions', code: 'CH.03', label: 'Kelola Jadwal', icon: Settings },
+    { to: '/admin/master', code: 'CH.04', label: 'Data Master', icon: Database },
+    { to: '/reports', code: 'CH.05', label: 'Laporan Sesi', icon: FileBarChart2 },
   ],
 };
 
 const ROLE_BADGE = {
-  student: { label: 'Mahasiswa', style: 'bg-blue-100 text-blue-800' },
-  tutor: { label: 'Tutor', style: 'bg-emerald-100 text-emerald-800' },
-  admin: { label: 'Admin / Manager', style: 'bg-purple-100 text-purple-800' },
+  student: { label: 'STUDENT // MAHASISWA', style: 'bg-[#E6F2F0] text-[#2E6F65] border-[#B8D8D2]' },
+  tutor: { label: 'MENTOR // PEER TUTOR', style: 'bg-[#FDECE2] text-[#9A3412] border-[#E8C5B0]' },
+  admin: { label: 'ADMIN // TUTOR MANAGER', style: 'bg-[#F9DCE5] text-[#831843] border-[#E5B8C7]' },
 };
 
 export default function Layout({ children }) {
@@ -44,7 +43,10 @@ export default function Layout({ children }) {
   const navigate = useNavigate();
 
   const menus = MENU_BY_ROLE[user?.role] || [];
-  const badge = ROLE_BADGE[user?.role] || { label: user?.role, style: 'bg-slate-100 text-slate-800' };
+  const badge = ROLE_BADGE[user?.role] || {
+    label: user?.role,
+    style: 'bg-[#F3EDE2] text-[#25252B] border-[#D8CEB8]',
+  };
 
   const handleLogout = () => {
     logout();
@@ -52,18 +54,31 @@ export default function Layout({ children }) {
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-800">
-      {/* Sidebar */}
-      <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col shrink-0">
-        <div className="px-6 py-5 border-b border-slate-800 flex items-center gap-2.5">
-          <ShieldCheck className="w-6 h-6 text-indigo-400 shrink-0" />
-          <div>
-            <h1 className="font-bold text-base tracking-tight">LMS Tutoring</h1>
-            <p className="text-xs text-slate-400">Academic Support System</p>
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#FAF7F2] text-[#25252B]">
+      {/* Sidebar Map Arsip */}
+      <aside className="w-full lg:w-68 bg-[#F3EDE2] border-b lg:border-b-0 lg:border-r border-[#D8CEB8] flex flex-col shrink-0">
+        <div className="px-6 py-5 border-b border-[#D8CEB8] flex items-center justify-between lg:justify-start gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xs bg-[#25252B] text-[#FFFDF9] flex items-center justify-center type-meta font-semibold">
+              PT
+            </div>
+            <div className="leading-none">
+              <span className="font-semibold text-base tracking-tight text-[#25252B] block">
+                PeerTutoring
+              </span>
+              <span className="type-meta text-[#57534E] mt-1 block">
+                ARCHIVE // VOL.26
+              </span>
+            </div>
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        {/* Navigasi Bab / Index Tabs */}
+        <nav className="flex-1 px-4 py-5 space-y-1.5">
+          <div className="px-2 pb-1.5 type-meta text-[#57534E]">
+            DIRECTORY // CHAPTERS
+          </div>
+
           {menus.map((item) => {
             const Icon = item.icon;
             return (
@@ -71,51 +86,60 @@ export default function Layout({ children }) {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  `flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xs border text-sm transition-all ${
                     isActive
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-[#FFFDF9] border-[#25252B] text-[#25252B] font-semibold stationery-shadow'
+                      : 'bg-transparent border-transparent text-[#57534E] hover:bg-[#FFFDF9]/70 hover:border-[#D8CEB8] hover:text-[#25252B]'
                   }`
                 }
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Icon className="w-4 h-4 text-[#D96B27] shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </div>
+                <span className="type-meta text-[#57534E]/80 shrink-0">{item.code}</span>
               </NavLink>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800">
+        {/* Tombol Keluar */}
+        <div className="p-4 border-t border-[#D8CEB8]">
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-rose-300 hover:bg-rose-950/60 hover:text-rose-200 transition-colors cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xs bg-[#FFFDF9] hover:bg-rose-50 border border-[#D8CEB8] hover:border-rose-300 text-xs font-semibold text-[#25252B] hover:text-rose-700 transition-colors cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
-            <span>Ganti Akun / Keluar</span>
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Tutup Sesi / Ganti Akun</span>
           </button>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between">
-          <span className="text-sm text-slate-500">
-            Database-Driven Tutoring Management
-          </span>
+        <header className="min-h-16 bg-[#FFFDF9] border-b border-[#D8CEB8] px-6 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 bg-[#2E6F65] rotate-45 inline-block" />
+            <span className="type-meta text-[#57534E]">
+              ACADEMIC MENTORING & ARCHIVE WORKSPACE
+            </span>
+          </div>
 
           <div className="flex items-center gap-3">
-            <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${badge.style}`}>
+            <span className={`px-2.5 py-1 rounded-xs border type-meta ${badge.style}`}>
               {badge.label}
             </span>
-            <div className="text-right">
-              <p className="text-sm font-semibold text-slate-800 leading-tight">{user?.full_name}</p>
-              <p className="text-xs text-slate-500">ID: {user?.user_id}</p>
+            <div className="text-right border-l border-[#D8CEB8] pl-3">
+              <p className="text-sm font-semibold text-[#25252B] leading-tight">
+                {user?.full_name}
+              </p>
+              <p className="type-meta text-[#57534E]">ID // {user?.user_id}</p>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-6 sm:p-8 max-w-6xl w-full mx-auto scene-enter">
           {children}
         </main>
       </div>

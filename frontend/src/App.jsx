@@ -3,12 +3,14 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
+import Sessions from './pages/Sessions';
 
 function PlaceholderPage({ title, description }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-6">
-      <h2 className="text-xl font-bold text-slate-900">{title}</h2>
-      <p className="text-sm text-slate-500 mt-1">{description}</p>
+    <div className="bg-[#FFFDF9] rounded-xs border border-[#D8CEB8] p-6 stationery-shadow">
+      <h2 className="type-section text-[#25252B]">{title}</h2>
+      <p className="type-body text-[#57534E] mt-1">{description}</p>
     </div>
   );
 }
@@ -25,10 +27,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student', 'tutor', 'admin']}>
                 <Layout>
-                  <PlaceholderPage
-                    title="Dashboard Operasional"
-                    description="Ringkasan statistik sesi, kuota, dan aktivitas sesuai peran."
-                  />
+                  <Dashboard />
                 </Layout>
               </ProtectedRoute>
             }
@@ -39,10 +38,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student', 'tutor', 'admin']}>
                 <Layout>
-                  <PlaceholderPage
-                    title="Katalog Sesi Tutoring"
-                    description="Daftar seluruh sesi (v_session_summary) dan tombol pendaftaran mahasiswa."
-                  />
+                  <Sessions />
                 </Layout>
               </ProtectedRoute>
             }
