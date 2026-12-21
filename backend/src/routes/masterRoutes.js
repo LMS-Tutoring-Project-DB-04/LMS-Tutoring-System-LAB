@@ -108,9 +108,13 @@ router.get('/subjects', async (req, res, next) => {
 
 router.post('/subjects', async (req, res, next) => {
   try {
-    const { subject_id, subject_name } = req.body;
-    await pool.query('CALL sp_subject_insert($1, $2)', [subject_id, subject_name]);
-    res.status(201).json({ success: true, message: 'Subject berhasil ditambahkan.' });
+    const { subject_id, major_id, subject_name } = req.body;
+    await pool.query('CALL sp_subject_insert($1, $2, $3)', [
+      subject_id,
+      major_id,
+      subject_name,
+    ]);
+    res.status(201).json({ success: true, message: 'Mata kuliah berhasil ditambahkan.' });
   } catch (err) {
     next(err);
   }
@@ -118,9 +122,13 @@ router.post('/subjects', async (req, res, next) => {
 
 router.put('/subjects/:id', async (req, res, next) => {
   try {
-    const { subject_name } = req.body;
-    await pool.query('CALL sp_subject_update($1, $2)', [req.params.id, subject_name]);
-    res.json({ success: true, message: 'Subject berhasil diperbarui.' });
+    const { major_id, subject_name } = req.body;
+    await pool.query('CALL sp_subject_update($1, $2, $3)', [
+      req.params.id,
+      major_id,
+      subject_name,
+    ]);
+    res.json({ success: true, message: 'Mata kuliah berhasil diperbarui.' });
   } catch (err) {
     next(err);
   }

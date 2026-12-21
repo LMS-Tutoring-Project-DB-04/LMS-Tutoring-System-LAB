@@ -22,6 +22,13 @@ import HeroBannerBackdrop from '../components/HeroBannerBackdrop';
 import HeroHeadline from '../components/HeroHeadline';
 import ArchivalFolder from '../components/ArchivalFolder';
 
+const MAJOR_FALLBACK = {
+  MJ001: 'Computer Science',
+  MJ002: 'Information Systems',
+  MJ003: 'Data Science',
+  MJ004: 'Business',
+};
+
 const INFOGRAPHIC_STEPS = [
   {
     number: '01',
@@ -139,46 +146,57 @@ export default function Login() {
       const manager = (managersRes.data || []).find(
         (m) => m.email?.toLowerCase() === normalizedEmail
       );
-      if (manager) {
-        login({
-          role: 'admin',
-          user_id: manager.manager_id,
-          full_name: manager.full_name,
-          email: manager.email,
-        });
-        navigate('/dashboard', { replace: true });
-        return;
-      }
-
       const tutor = (tutorsRes.data || []).find(
         (t) => t.email?.toLowerCase() === normalizedEmail
       );
-      if (tutor) {
-        login({
-          role: 'tutor',
-          user_id: tutor.tutor_id,
-          full_name: tutor.full_name,
-          email: tutor.email,
-        });
-        navigate('/dashboard', { replace: true });
-        return;
-      }
-
       const student = (studentsRes.data || []).find(
         (s) => s.email?.toLowerCase() === normalizedEmail
       );
+
+      const availableRoles = [];
       if (student) {
-        login({
+        availableRoles.push({
           role: 'student',
           user_id: student.student_id,
-          full_name: student.full_name,
-          email: student.email,
+          label: 'Mahasiswa',
         });
-        navigate('/dashboard', { replace: true });
+      }
+      if (tutor) {
+        availableRoles.push({
+          role: 'tutor',
+          user_id: tutor.tutor_id,
+          label: 'Peer Tutor',
+        });
+      }
+      if (manager) {
+        availableRoles.push({
+          role: 'admin',
+          user_id: manager.manager_id,
+          label: 'Admin / Manager',
+        });
+      }
+
+      if (availableRoles.length === 0) {
+        setError('Email tidak ditemukan dalam basis data akademik. Periksa kembali penulisan email Anda.');
         return;
       }
 
-      setError('Email tidak ditemukan dalam basis data akademik. Periksa kembali penulisan email Anda.');
+      const primary = availableRoles[0];
+      const majorId = student?.major_id || null;
+      const majorName =
+        student?.major_name || (majorId ? MAJOR_FALLBACK[majorId] || majorId : null);
+
+      login({
+        role: primary.role,
+        user_id: primary.user_id,
+        full_name: student?.full_name || tutor?.full_name || manager?.full_name,
+        email: normalizedEmail,
+        major_id: majorId,
+        major_name: majorName,
+        availableRoles,
+      });
+
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

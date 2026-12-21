@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   Users,
   ArrowRight,
+  ArrowLeftRight,
   AlertCircle,
   Clock,
   MapPin,
@@ -13,13 +14,18 @@ import { apiRequest } from '../services/api';
 import { useAuth } from '../context/useAuth';
 import ArchivalFolder from '../components/ArchivalFolder';
 import TutorDialogueBox from '../components/TutorDialogueBox';
+import RoleSwitchModal from '../components/RoleSwitchModal';
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, switchRole } = useAuth();
   const navigate = useNavigate();
+
+  const isStudent = user?.role === 'student';
+  const isTutor = user?.role === 'tutor';
 
   const [sessions, setSessions] = useState([]);
   const [myRegistrations, setMyRegistrations] = useState([]);
+  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -31,12 +37,19 @@ export default function Dashboard() {
         setLoading(true);
         setError('');
 
-        const sessionsRes = await apiRequest('/sessions');
+        let sessionUrl = '/sessions';
+        if (isStudent && user?.major_id) {
+          sessionUrl = `/sessions?major_id=${encodeURIComponent(user.major_id)}`;
+        } else if (isTutor && user?.user_id) {
+          sessionUrl = `/sessions?tutor_id=${encodeURIComponent(user.user_id)}`;
+        }
+
+        const sessionsRes = await apiRequest(sessionUrl);
         const allSessions = sessionsRes.data || [];
 
         let userRegs = [];
-        if (user?.role === 'student' && user?.user_id) {
-          const regRes = await apiRequest(`/registrations/student/${user.user_id}`);
+        if (isStudent && user?.user_id) {
+          const regRes = await apiRequest(`/students/${user.user_id}/registrations`);
           userRegs = regRes.data || [];
         }
 
@@ -54,7 +67,7 @@ export default function Dashboard() {
     return () => {
       isMounted = false;
     };
-  }, [user]);
+  }, [user, isStudent, isTutor]);
 
   const upcomingSessions = sessions.filter((s) => new Date(s.session_date) > new Date());
   const tutorOwnSessions =
@@ -65,12 +78,13 @@ export default function Dashboard() {
   const confirmedCount = myRegistrations.filter((r) => r.status === 'Confirmed').length;
   const waitlistCount = myRegistrations.filter((r) => r.status === 'Waiting List').length;
 
-  const dialogueMessage =
-    user?.role === 'student'
-      ? `Selamat datang kembali, ${user.full_name}. Saat ini tersedia ${upcomingSessions.length} sesi akademik mendatang dan kamu memiliki ${confirmedCount} jadwal terkonfirmasi.`
-      : user?.role === 'tutor'
-      ? `Halo Tutor ${user.full_name}. Kamu mengampu ${tutorOwnSessions.length} sesi dalam arsip jadwal akademik saat ini.`
-      : `Halo ${user?.full_name}. Total terdapat ${sessions.length} sesi tutoring terdaftar dalam basis data sistem.`;
+  const dialogueMessage = isStudent
+    ? `Selamat datang kembali, ${user.full_name}. Saat ini tersedia ${upcomingSessions.length} sesi akademik mendatang${
+        user.major_name ? ` khusus jurusan ${user.major_name}` : ''
+      } dan kamu memiliki ${confirmedCount} jadwal terkonfirmasi.`
+    : user?.role === 'tutor'
+    ? `Halo Tutor ${user.full_name}. Kamu mengampu ${tutorOwnSessions.length} sesi dalam arsip jadwal akademik saat ini.`
+    : `Halo ${user?.full_name}. Total terdapat ${sessions.length} sesi tutoring terdaftar dalam basis data sistem.`;
 
   return (
     <div className="space-y-8">
@@ -82,9 +96,45 @@ export default function Dashboard() {
             Ruang Kendali Akademik
           </h1>
         </div>
-        <span className="type-meta text-[#57534E]">
-          ACTIVE SESSION // {new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}
-        </span>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isStudent && user?.major_id && (
+            <span className="px-3 py-1.5 rounded-xs bg-[#E6F2F0] border border-[#B8D8D2] text-[#2E6F65] type-meta">
+              PRODI // {(user.major_name || user.major_id).toUpperCase()}
+            </span>
+          )}
+          <span className="type-meta text-[#57534E]">
+            ACTIVE SESSION // {new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}
+          </span>
+        </div>
+      </div>
+
+      {/* Kartu Role Aktif + Tombol CHANGE (Ala BINUSMAYA) */}
+      <div className="bg-[#25252B] text-[#FFFDF9] rounded-xs p-5 stationery-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <ArrowLeftRight className="w-4 h-4 text-[#D96B27]" />
+            <span className="type-meta text-[#D8CEB8]">ACTIVE ROLE</span>
+          </div>
+          <p className="text-xl font-semibold">
+            {user?.role === 'student'
+              ? 'Student'
+              : user?.role === 'tutor'
+              ? 'Peer Tutor'
+              : 'Admin / Manager'}
+          </p>
+          <p className="text-xs text-[#D8CEB8]">
+            {user?.major_name ? `${user.major_name} · ` : ''}ID: {user?.user_id}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsRoleModalOpen(true)}
+          className="px-4 py-2 rounded-xs bg-[#D96B27] hover:bg-[#BF5819] text-white text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+        >
+          CHANGE
+        </button>
       </div>
 
       {error && (
@@ -107,7 +157,11 @@ export default function Dashboard() {
       {/* Ringkasan Metrik Nyata dalam Kartu Indeks */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div className="bg-[#FFFDF9] border border-[#D8CEB8] border-l-4 border-l-[#D96B27] rounded-xs p-5 stationery-shadow">
-          <span className="type-meta text-[#57534E]">TOTAL SESI TERDAFTAR</span>
+          <span className="type-meta text-[#57534E]">
+            {isStudent && user?.major_name
+              ? `SESI ${user.major_name.toUpperCase()}`
+              : 'TOTAL SESI TERDAFTAR'}
+          </span>
           <p className="text-3xl font-semibold text-[#25252B] mt-2">
             {loading ? '—' : sessions.length}
           </p>
@@ -116,7 +170,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        {user?.role === 'student' ? (
+        {isStudent ? (
           <>
             <div className="bg-[#FFFDF9] border border-[#D8CEB8] border-l-4 border-l-[#2E6F65] rounded-xs p-5 stationery-shadow">
               <span className="type-meta text-[#57534E]">KURSI TERKONFIRMASI</span>
@@ -161,7 +215,7 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Chapter Selection Grid (Navigasi Modul Utama) */}
+      {/* Chapter Selection Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ArchivalFolder
           tabLabel="CHAPTER 02 // SESSION LOG"
@@ -183,6 +237,7 @@ export default function Dashboard() {
                 >
                   <div className="min-w-0">
                     <span className="type-meta text-[#2E6F65] block truncate">
+                      {ses.major_name ? `${ses.major_name} // ` : ''}
                       {ses.subject_name}
                     </span>
                     <p className="text-sm font-semibold text-[#25252B] truncate mt-0.5">
@@ -215,7 +270,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <p className="type-body text-[#57534E]">
-              Belum ada sesi mendatang yang dijadwalkan.
+              Belum ada sesi mendatang yang tersedia.
             </p>
           )}
 
@@ -246,7 +301,7 @@ export default function Dashboard() {
           </p>
 
           <div className="space-y-3">
-            {user?.role === 'student' && (
+            {isStudent && (
               <button
                 type="button"
                 onClick={() => navigate('/my-registrations')}
@@ -296,6 +351,13 @@ export default function Dashboard() {
           </div>
         </ArchivalFolder>
       </div>
+
+      <RoleSwitchModal
+        isOpen={isRoleModalOpen}
+        onClose={() => setIsRoleModalOpen(false)}
+        user={user}
+        onChooseRole={(targetRole) => switchRole(targetRole)}
+      />
     </div>
   );
 }

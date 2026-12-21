@@ -122,7 +122,9 @@ export default function Layout({ children }) {
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 bg-[#2E6F65] rotate-45 inline-block" />
             <span className="type-meta text-[#57534E]">
-              ACADEMIC MENTORING & ARCHIVE WORKSPACE
+              {user?.major_name
+                ? `FACULTY // ${user.major_name.toUpperCase()}`
+                : 'ACADEMIC MENTORING & ARCHIVE WORKSPACE'}
             </span>
           </div>
 

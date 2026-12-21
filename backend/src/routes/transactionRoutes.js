@@ -9,10 +9,15 @@ const pool = require('../config/db');
 // Riwayat pendaftaran sesi milik 1 mahasiswa
 router.get('/students/:id/registrations', async (req, res, next) => {
   try {
-    const result = await pool.query('SELECT * FROM fn_get_student_regis($1)', [req.params.id]);
+    const { id } = req.params;
+    const result = await pool.query(
+      'SELECT * FROM fn_get_student_regis($1)',
+      [id]
+    );
+
     res.json({
       success: true,
-      student_id: req.params.id,
+      student_id: id,
       count: result.rowCount,
       data: result.rows,
     });

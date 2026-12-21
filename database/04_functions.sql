@@ -167,19 +167,36 @@ $$;
 
 
 -- ---------------------------------------------------------------- SUBJECT --
-CREATE OR REPLACE PROCEDURE sp_subject_insert(p_subject_id VARCHAR, p_subject_name VARCHAR)
+DROP PROCEDURE IF EXISTS sp_subject_insert(VARCHAR, VARCHAR);
+DROP PROCEDURE IF EXISTS sp_subject_update(VARCHAR, VARCHAR);
+DROP FUNCTION IF EXISTS fn_get_subject(VARCHAR);
+
+CREATE OR REPLACE PROCEDURE sp_subject_insert(
+    p_subject_id VARCHAR,
+    p_major_id VARCHAR,
+    p_subject_name VARCHAR
+)
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    INSERT INTO subject (subject_id, subject_name) VALUES (p_subject_id, p_subject_name);
+    INSERT INTO subject (subject_id, major_id, subject_name)
+    VALUES (p_subject_id, p_major_id, p_subject_name);
 END;
 $$;
 
-CREATE OR REPLACE PROCEDURE sp_subject_update(p_subject_id VARCHAR, p_subject_name VARCHAR)
+CREATE OR REPLACE PROCEDURE sp_subject_update(
+    p_subject_id VARCHAR,
+    p_major_id VARCHAR,
+    p_subject_name VARCHAR
+)
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    UPDATE subject SET subject_name = p_subject_name WHERE subject_id = p_subject_id;
+    UPDATE subject
+    SET major_id     = p_major_id,
+        subject_name = p_subject_name
+    WHERE subject_id = p_subject_id;
+
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Subject % tidak ditemukan', p_subject_id;
     END IF;
@@ -198,12 +215,18 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION fn_get_subject(p_subject_id VARCHAR DEFAULT NULL)
-RETURNS TABLE (subject_id VARCHAR, subject_name VARCHAR)
+RETURNS TABLE (
+    subject_id   VARCHAR,
+    major_id     VARCHAR,
+    major_name   VARCHAR,
+    subject_name VARCHAR
+)
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT s.subject_id, s.subject_name
+    SELECT s.subject_id, s.major_id, m.major_name, s.subject_name
     FROM subject s
+    JOIN major m ON m.major_id = s.major_id
     WHERE p_subject_id IS NULL OR s.subject_id = p_subject_id
     ORDER BY s.subject_id;
 $$;
@@ -263,21 +286,33 @@ $$;
 
 
 -- ------------------------------------------------------------------ TUTOR --
+DROP PROCEDURE IF EXISTS sp_tutor_insert(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR);
+DROP PROCEDURE IF EXISTS sp_tutor_update(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR);
+DROP FUNCTION IF EXISTS fn_get_tutor(VARCHAR);
+
 CREATE OR REPLACE PROCEDURE sp_tutor_insert(
-    p_tutor_id VARCHAR, p_manager_id VARCHAR, p_full_name VARCHAR,
-    p_phone_number VARCHAR, p_expertise VARCHAR
+    p_tutor_id     VARCHAR,
+    p_manager_id   VARCHAR,
+    p_full_name    VARCHAR,
+    p_email        VARCHAR,
+    p_phone_number VARCHAR,
+    p_expertise    VARCHAR
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    INSERT INTO tutor (tutor_id, manager_id, full_name, phone_number, expertise)
-    VALUES (p_tutor_id, p_manager_id, p_full_name, p_phone_number, p_expertise);
+    INSERT INTO tutor (tutor_id, manager_id, full_name, email, phone_number, expertise)
+    VALUES (p_tutor_id, p_manager_id, p_full_name, p_email, p_phone_number, p_expertise);
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_tutor_update(
-    p_tutor_id VARCHAR, p_manager_id VARCHAR, p_full_name VARCHAR,
-    p_phone_number VARCHAR, p_expertise VARCHAR
+    p_tutor_id     VARCHAR,
+    p_manager_id   VARCHAR,
+    p_full_name    VARCHAR,
+    p_email        VARCHAR,
+    p_phone_number VARCHAR,
+    p_expertise    VARCHAR
 )
 LANGUAGE plpgsql
 AS $$
@@ -285,6 +320,7 @@ BEGIN
     UPDATE tutor
     SET manager_id   = p_manager_id,
         full_name    = p_full_name,
+        email        = p_email,
         phone_number = p_phone_number,
         expertise    = p_expertise
     WHERE tutor_id = p_tutor_id;
@@ -308,14 +344,26 @@ $$;
 
 CREATE OR REPLACE FUNCTION fn_get_tutor(p_tutor_id VARCHAR DEFAULT NULL)
 RETURNS TABLE (
-    tutor_id VARCHAR, manager_id VARCHAR, manager_name VARCHAR,
-    full_name VARCHAR, phone_number VARCHAR, expertise VARCHAR
+    tutor_id     VARCHAR,
+    manager_id   VARCHAR,
+    manager_name VARCHAR,
+    full_name    VARCHAR,
+    email        VARCHAR,
+    phone_number VARCHAR,
+    expertise    VARCHAR,
+    avg_rating   NUMERIC
 )
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT t.tutor_id, t.manager_id, tm.full_name AS manager_name,
-           t.full_name, t.phone_number, t.expertise
+    SELECT t.tutor_id,
+           t.manager_id,
+           tm.full_name AS manager_name,
+           t.full_name,
+           t.email,
+           t.phone_number,
+           t.expertise,
+           avgrating(t.tutor_id) AS avg_rating
     FROM tutor t
     LEFT JOIN tutor_manager tm ON tm.manager_id = t.manager_id
     WHERE p_tutor_id IS NULL OR t.tutor_id = p_tutor_id
@@ -387,30 +435,51 @@ $$;
 
 
 -- ---------------------------------------------------------------- SESSION --
+DROP PROCEDURE IF EXISTS sp_session_insert(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TIMESTAMP, INTEGER);
+DROP PROCEDURE IF EXISTS sp_session_update(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TIMESTAMP, INTEGER);
+
 CREATE OR REPLACE PROCEDURE sp_session_insert(
-    p_session_id VARCHAR, p_tutor_id VARCHAR, p_subject_id VARCHAR, p_room_id VARCHAR,
-    p_topic_title VARCHAR, p_session_date TIMESTAMP, p_max_capacity INTEGER DEFAULT 30
+    p_session_id   VARCHAR,
+    p_tutor_id     VARCHAR,
+    p_subject_id   VARCHAR,
+    p_room_id      VARCHAR,
+    p_topic_title  VARCHAR,
+    p_session_date TIMESTAMP,
+    p_max_capacity INTEGER DEFAULT 30,
+    p_manager_id   VARCHAR DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    INSERT INTO session (session_id, tutor_id, subject_id, room_id, topic_title, session_date, max_capacity)
-    VALUES (p_session_id, p_tutor_id, p_subject_id, p_room_id, p_topic_title, p_session_date, p_max_capacity);
+    INSERT INTO session (
+        session_id, tutor_id, manager_id, subject_id, room_id, topic_title, session_date, max_capacity
+    )
+    VALUES (
+        p_session_id, p_tutor_id, NULLIF(TRIM(p_manager_id), ''),
+        p_subject_id, NULLIF(TRIM(p_room_id), ''), TRIM(p_topic_title), p_session_date, p_max_capacity
+    );
 END;
 $$;
 
 CREATE OR REPLACE PROCEDURE sp_session_update(
-    p_session_id VARCHAR, p_tutor_id VARCHAR, p_subject_id VARCHAR, p_room_id VARCHAR,
-    p_topic_title VARCHAR, p_session_date TIMESTAMP, p_max_capacity INTEGER
+    p_session_id   VARCHAR,
+    p_tutor_id     VARCHAR,
+    p_subject_id   VARCHAR,
+    p_room_id      VARCHAR,
+    p_topic_title  VARCHAR,
+    p_session_date TIMESTAMP,
+    p_max_capacity INTEGER,
+    p_manager_id   VARCHAR DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
     UPDATE session
-    SET tutor_id = p_tutor_id,
-        subject_id = p_subject_id,
-        room_id = p_room_id,
-        topic_title = p_topic_title,
+    SET tutor_id     = p_tutor_id,
+        manager_id   = NULLIF(TRIM(p_manager_id), ''),
+        subject_id   = p_subject_id,
+        room_id      = NULLIF(TRIM(p_room_id), ''),
+        topic_title  = TRIM(p_topic_title),
         session_date = p_session_date,
         max_capacity = p_max_capacity
     WHERE session_id = p_session_id;
@@ -433,20 +502,38 @@ BEGIN
 END;
 $$;
 
--- Daftar peserta sebuah sesi beserta status registrasi & absensinya
+-- Daftar peserta sebuah sesi beserta status registrasi, absensi, & ulasan
+DROP FUNCTION IF EXISTS fn_get_session_participants(VARCHAR);
+
 CREATE OR REPLACE FUNCTION fn_get_session_participants(p_session_id VARCHAR)
 RETURNS TABLE (
-    regis_id VARCHAR, student_id VARCHAR, full_name VARCHAR,
-    regis_status VARCHAR, attendance_status VARCHAR, rating INTEGER
+    regis_id          VARCHAR,
+    student_id        VARCHAR,
+    full_name         VARCHAR,
+    regis_status      VARCHAR,
+    attendance_id     VARCHAR,
+    attendance_status VARCHAR,
+    check_in_time     TIMESTAMP,
+    rating            INTEGER,
+    comments          TEXT
 )
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT r.regis_id, st.student_id, st.full_name, r.status, a.status, f.rating
+    SELECT
+        r.regis_id,
+        st.student_id,
+        st.full_name,
+        r.status        AS regis_status,
+        a.attendance_id,
+        a.status        AS attendance_status,
+        a.check_in_time,
+        f.rating,
+        f.comments
     FROM regis r
-    JOIN student st       ON st.student_id = r.student_id
-    LEFT JOIN attendance a ON a.regis_id = r.regis_id
-    LEFT JOIN feedback f   ON f.regis_id = r.regis_id
+    JOIN student st        ON st.student_id = r.student_id
+    LEFT JOIN attendance a ON a.regis_id    = r.regis_id
+    LEFT JOIN feedback f   ON f.regis_id    = r.regis_id
     WHERE r.session_id = p_session_id
     ORDER BY r.regis_date, r.regis_id;
 $$;
@@ -535,19 +622,38 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION fn_get_student_regis(p_student_id VARCHAR)
+DROP FUNCTION IF EXISTS fn_get_student_regis(VARCHAR);
+
+CREATE OR REPLACE FUNCTION fn_get_student_regis(p_student_id VARCHAR(11))
 RETURNS TABLE (
-    regis_id VARCHAR, session_id VARCHAR, topic_title VARCHAR,
-    session_date TIMESTAMP, regis_status VARCHAR
+    regis_id      VARCHAR(11),
+    session_id    VARCHAR(11),
+    topic_title   VARCHAR(150),
+    session_date  TIMESTAMP,
+    regis_status  VARCHAR(20),
+    feedback_id   VARCHAR(11),
+    rating        INTEGER,
+    comments      TEXT
 )
-LANGUAGE sql
-STABLE
+LANGUAGE plpgsql
 AS $$
-    SELECT r.regis_id, se.session_id, se.topic_title, se.session_date, r.status
+BEGIN
+    RETURN QUERY
+    SELECT
+        r.regis_id,
+        r.session_id,
+        s.topic_title,
+        s.session_date,
+        r.status AS regis_status,
+        f.feedback_id,
+        f.rating,
+        f.comments
     FROM regis r
-    JOIN session se ON se.session_id = r.session_id
+    JOIN session s ON s.session_id = r.session_id
+    LEFT JOIN feedback f ON f.regis_id = r.regis_id
     WHERE r.student_id = p_student_id
-    ORDER BY se.session_date;
+    ORDER BY s.session_date ASC;
+END;
 $$;
 
 

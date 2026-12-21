@@ -5,15 +5,12 @@ import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Sessions from './pages/Sessions';
-
-function PlaceholderPage({ title, description }) {
-  return (
-    <div className="bg-[#FFFDF9] rounded-xs border border-[#D8CEB8] p-6 stationery-shadow">
-      <h2 className="type-section text-[#25252B]">{title}</h2>
-      <p className="type-body text-[#57534E] mt-1">{description}</p>
-    </div>
-  );
-}
+import SessionDetail from './pages/SessionDetail';
+import MyRegistrations from './pages/MyRegistrations';
+import TutorSessions from './pages/TutorSessions';
+import AdminSessions from './pages/AdminSessions';
+import AdminMaster from './pages/AdminMaster';
+import Reports from './pages/Reports';
 
 export default function App() {
   return (
@@ -49,10 +46,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student', 'tutor', 'admin']}>
                 <Layout>
-                  <PlaceholderPage
-                    title="Detail Sesi, Peserta & Materi"
-                    description="Manajemen materi ajar, daftar peserta, dan input presensi."
-                  />
+                  <SessionDetail />
                 </Layout>
               </ProtectedRoute>
             }
@@ -63,10 +57,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <Layout>
-                  <PlaceholderPage
-                    title="Jadwal & Riwayat Saya (Mahasiswa)"
-                    description="Status Confirmed/Waiting List, pembatalan sesi, dan pengiriman feedback."
-                  />
+                  <MyRegistrations />
                 </Layout>
               </ProtectedRoute>
             }
@@ -77,10 +68,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['tutor']}>
                 <Layout>
-                  <PlaceholderPage
-                    title="Jadwal Mengajar Tutor"
-                    description="Sesi yang diampu tutor aktif beserta skor rata-rata rating."
-                  />
+                  <TutorSessions />
                 </Layout>
               </ProtectedRoute>
             }
@@ -91,10 +79,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['admin']}>
                 <Layout>
-                  <PlaceholderPage
-                    title="Manajemen Jadwal Sesi (Admin)"
-                    description="CRUD jadwal sesi dengan validasi anti-bentrok ruangan dan tutor."
-                  />
+                  <AdminSessions />
                 </Layout>
               </ProtectedRoute>
             }
@@ -105,10 +90,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['admin']}>
                 <Layout>
-                  <PlaceholderPage
-                    title="Manajemen Data Master (Admin)"
-                    description="Pengelolaan Mata Kuliah, Ruangan, Jurusan, Mahasiswa, dan Tutor."
-                  />
+                  <AdminMaster />
                 </Layout>
               </ProtectedRoute>
             }
@@ -119,10 +101,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['admin', 'tutor']}>
                 <Layout>
-                  <PlaceholderPage
-                    title="Laporan Rekapitulasi Sesi"
-                    description="Analitik jumlah pendaftar, kapasitas, dan sisa kursi."
-                  />
+                  <Reports />
                 </Layout>
               </ProtectedRoute>
             }

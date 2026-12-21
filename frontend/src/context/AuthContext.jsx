@@ -32,8 +32,44 @@ export function AuthProvider({ children }) {
     if (!VALID_ROLES.includes(userData?.role) || !userData?.user_id) {
       throw new Error('Data identitas atau role tidak valid.');
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
-    setUser(userData);
+
+    const availableRoles =
+      Array.isArray(userData.availableRoles) && userData.availableRoles.length > 0
+        ? userData.availableRoles
+        : [
+            {
+              role: userData.role,
+              user_id: userData.user_id,
+              label:
+                userData.role === 'student'
+                  ? 'Mahasiswa'
+                  : userData.role === 'tutor'
+                  ? 'Peer Tutor'
+                  : 'Admin / Manager',
+            },
+          ];
+
+    const payload = { ...userData, availableRoles };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    setUser(payload);
+  };
+
+  const switchRole = (targetRole) => {
+    setUser((prev) => {
+      if (!prev?.availableRoles?.length) return prev;
+      const matched = prev.availableRoles.find((r) => r.role === targetRole);
+      if (!matched || matched.role === prev.role || !VALID_ROLES.includes(matched.role)) {
+        return prev;
+      }
+
+      const updated = {
+        ...prev,
+        role: matched.role,
+        user_id: matched.user_id,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      return updated;
+    });
   };
 
   const logout = () => {
@@ -42,7 +78,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, login, switchRole, logout }}>
       {children}
     </AuthContext.Provider>
   );

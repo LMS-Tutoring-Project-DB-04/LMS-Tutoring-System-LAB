@@ -1,5 +1,5 @@
 -- ============================================================================
---  05 - TRIGGERS (7 trigger)
+--  05 - TRIGGERS (Gabungan: validasi session + 7 trigger utama)
 --  Butuh 04_functions.sql (memakai fn_session_limit).
 --  Bisa dijalankan ulang kapan saja (DROP TRIGGER IF EXISTS + CREATE).
 -- ============================================================================
@@ -7,10 +7,55 @@
 BEGIN;
 
 -- ============================================================================
+-- VALIDASI INPUT SESSION
+-- ============================================================================
+
+-- 8. Validasi input wajib & logika dosen pendamping pada session
+CREATE OR REPLACE FUNCTION trg_fn_session_validate_input()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.tutor_id IS NULL OR TRIM(NEW.tutor_id) = '' THEN
+        RAISE EXCEPTION 'Tutor wajib dipilih sebelum menyimpan jadwal sesi.';
+    END IF;
+
+    IF NEW.manager_id IS NOT NULL AND (NEW.tutor_id IS NULL OR TRIM(NEW.tutor_id) = '') THEN
+        RAISE EXCEPTION 'Dosen pendamping hanya dapat di-assign jika tutor utama sudah dipilih.';
+    END IF;
+
+    IF NEW.subject_id IS NULL OR TRIM(NEW.subject_id) = '' THEN
+        RAISE EXCEPTION 'Mata kuliah wajib dipilih.';
+    END IF;
+
+    IF NEW.topic_title IS NULL OR TRIM(NEW.topic_title) = '' THEN
+        RAISE EXCEPTION 'Topik sesi tidak boleh kosong.';
+    END IF;
+
+    IF NEW.session_date IS NULL THEN
+        RAISE EXCEPTION 'Tanggal dan jam sesi wajib diisi.';
+    END IF;
+
+    IF NEW.max_capacity IS NULL OR NEW.max_capacity <= 0 THEN
+        RAISE EXCEPTION 'Kuota sesi wajib diisi dan harus lebih dari 0.';
+    END IF;
+
+    NEW.topic_title := TRIM(NEW.topic_title);
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_session_validate_input ON session;
+CREATE TRIGGER trg_session_validate_input
+    BEFORE INSERT OR UPDATE ON session
+    FOR EACH ROW EXECUTE FUNCTION trg_fn_session_validate_input();
+
+
+-- ============================================================================
 -- TRIGGER
 -- ============================================================================
 
--- 1.  Pendaftaran penuh -> otomatis masuk 'Waiting List'
+-- 1. Pendaftaran penuh -> otomatis masuk 'Waiting List'
 CREATE OR REPLACE FUNCTION trg_fn_regis_capacity()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -45,7 +90,7 @@ CREATE TRIGGER trg_regis_capacity
     FOR EACH ROW EXECUTE FUNCTION trg_fn_regis_capacity();
 
 
--- 2.  Ada pendaftar 'Confirmed' yang batal -> antrian Waiting List tertua naik
+-- 2. Ada pendaftar 'Confirmed' yang batal -> antrian Waiting List tertua naik
 CREATE OR REPLACE FUNCTION trg_fn_regis_promote_waitlist()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -86,7 +131,7 @@ CREATE TRIGGER trg_regis_promote_waitlist
     FOR EACH ROW EXECUTE FUNCTION trg_fn_regis_promote_waitlist();
 
 
--- 3.  Validasi absensi: hanya untuk pendaftar Confirmed, dan check-in konsisten dengan status
+-- 3. Validasi absensi: hanya untuk pendaftar Confirmed, dan check-in konsisten dengan status
 CREATE OR REPLACE FUNCTION trg_fn_attendance_validate()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -119,45 +164,55 @@ CREATE TRIGGER trg_attendance_validate
     FOR EACH ROW EXECUTE FUNCTION trg_fn_attendance_validate();
 
 
--- 4.  EC12 - Ruangan dan tutor tidak boleh dobel jadwal
---     Catatan: tabel session hanya punya satu kolom waktu (session_date) tanpa jam
---     selesai, jadi "dobel" berarti tutor atau ruangan yang sama pada session_date
---     yang persis sama. Sesi yang tumpang tindih sebagian belum bisa terdeteksi.
+-- 4. EC12 - Ruangan, tutor, dan dosen pendamping tidak boleh dobel jadwal
+--    Catatan: tabel session hanya punya satu kolom waktu (session_date) tanpa jam
+--    selesai, jadi "dobel" berarti tutor, dosen pendamping, atau ruangan yang sama
+--    pada session_date yang persis sama.
 CREATE OR REPLACE FUNCTION trg_fn_session_no_double_booking()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    -- saat UPDATE, periksa hanya jika tutor, ruangan, atau waktu benar-benar berubah
     IF TG_OP = 'UPDATE'
        AND NEW.tutor_id = OLD.tutor_id
+       AND NEW.manager_id IS NOT DISTINCT FROM OLD.manager_id
        AND NEW.room_id IS NOT DISTINCT FROM OLD.room_id
        AND NEW.session_date = OLD.session_date THEN
         RETURN NEW;
     END IF;
 
-    -- kunci per tutor dan per ruangan agar dua sesi yang dibuat bersamaan tidak lolos dua-duanya
     PERFORM pg_advisory_xact_lock(hashtext('session-tutor:' || NEW.tutor_id));
 
     IF EXISTS (
-        SELECT 1
-        FROM session
+        SELECT 1 FROM session
         WHERE tutor_id     = NEW.tutor_id
           AND session_date = NEW.session_date
-          AND session_id  <> NEW.session_id
+          AND session_id IS DISTINCT FROM NEW.session_id
     ) THEN
         RAISE EXCEPTION 'Tutor % sudah memiliki sesi lain pada %', NEW.tutor_id, NEW.session_date;
+    END IF;
+
+    IF NEW.manager_id IS NOT NULL THEN
+        PERFORM pg_advisory_xact_lock(hashtext('session-manager:' || NEW.manager_id));
+
+        IF EXISTS (
+            SELECT 1 FROM session
+            WHERE manager_id   = NEW.manager_id
+              AND session_date = NEW.session_date
+              AND session_id IS DISTINCT FROM NEW.session_id
+        ) THEN
+            RAISE EXCEPTION 'Dosen pendamping % sudah mendampingi sesi lain pada %', NEW.manager_id, NEW.session_date;
+        END IF;
     END IF;
 
     IF NEW.room_id IS NOT NULL THEN
         PERFORM pg_advisory_xact_lock(hashtext('session-room:' || NEW.room_id));
 
         IF EXISTS (
-            SELECT 1
-            FROM session
+            SELECT 1 FROM session
             WHERE room_id      = NEW.room_id
               AND session_date = NEW.session_date
-              AND session_id  <> NEW.session_id
+              AND session_id IS DISTINCT FROM NEW.session_id
         ) THEN
             RAISE EXCEPTION 'Ruangan % sudah dipakai sesi lain pada %', NEW.room_id, NEW.session_date;
         END IF;
@@ -169,13 +224,13 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_session_no_double_booking ON session;
 CREATE TRIGGER trg_session_no_double_booking
-    BEFORE INSERT OR UPDATE OF tutor_id, room_id, session_date ON session
+    BEFORE INSERT OR UPDATE OF tutor_id, manager_id, room_id, session_date ON session
     FOR EACH ROW EXECUTE FUNCTION trg_fn_session_no_double_booking();
 
 
--- 5.  EC13 - Kuota sesi tidak boleh melebihi kapasitas ruangan
---     Tambahan (satu blok kecil di akhir fungsi): saat UPDATE, kuota efektif tidak
---     boleh turun di bawah jumlah pendaftar Confirmed. Hapus blok itu jika tidak diinginkan.
+-- 5. EC13 - Kuota sesi tidak boleh melebihi kapasitas ruangan
+--    Tambahan (satu blok kecil di akhir fungsi): saat UPDATE, kuota efektif tidak
+--    boleh turun di bawah jumlah pendaftar Confirmed. Hapus blok itu jika tidak diinginkan.
 CREATE OR REPLACE FUNCTION trg_fn_session_capacity_check()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -230,9 +285,9 @@ CREATE TRIGGER trg_session_capacity_check
     FOR EACH ROW EXECUTE FUNCTION trg_fn_session_capacity_check();
 
 
--- 6.  EC14 - Pendaftaran tidak boleh dilakukan setelah sesi lewat
---     Catatan: karena tidak ada jam selesai, "lewat" berarti session_date sudah terlewati.
---     Pembandingnya LOCALTIMESTAMP, yaitu jam menurut pengaturan time zone server/database.
+-- 6. EC14 - Pendaftaran tidak boleh dilakukan setelah sesi lewat
+--    Catatan: karena tidak ada jam selesai, "lewat" berarti session_date sudah terlewati.
+--    Pembandingnya LOCALTIMESTAMP, yaitu jam menurut pengaturan time zone server/database.
 CREATE OR REPLACE FUNCTION trg_fn_regis_deadline()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -259,7 +314,7 @@ CREATE TRIGGER trg_regis_deadline
     FOR EACH ROW EXECUTE FUNCTION trg_fn_regis_deadline();
 
 
--- 7.  EC15 - Feedback hanya untuk peserta yang hadir (Present atau Late)
+-- 7. EC15 - Feedback hanya untuk peserta yang hadir (Present atau Late)
 CREATE OR REPLACE FUNCTION trg_fn_feedback_attendance_check()
 RETURNS TRIGGER
 LANGUAGE plpgsql

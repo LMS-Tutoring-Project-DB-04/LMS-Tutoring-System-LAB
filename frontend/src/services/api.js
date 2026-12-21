@@ -11,7 +11,13 @@ export async function apiRequest(endpoint, options = {}) {
 
   try {
     const response = await fetch(`${BASE_URL}${endpoint}`, config);
-    const result = await response.json();
+    const contentType = response.headers.get('content-type') || '';
+    const result = contentType.includes('application/json')
+      ? await response.json()
+      : {
+          success: false,
+          message: `Endpoint ${endpoint} tidak mengembalikan JSON (HTTP ${response.status}).`,
+        };
 
     if (!response.ok || result.success === false) {
       const error = new Error(result.message || 'Terjadi kesalahan pada server.');

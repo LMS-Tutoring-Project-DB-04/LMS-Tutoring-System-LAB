@@ -1,7 +1,5 @@
 -- ============================================================================
 --  01 - SCHEMA (tabel + index)
---  Isi   : 1. Master data  2. Users  3. Session & materi  4. Registrasi  5. Index
---  Urut  : tabel induk dulu, tabel anak (FK) belakangan.
 --  Catatan: tidak bisa dijalankan dua kali. Untuk bangun ulang, jalankan 00_reset.sql dulu.
 -- ============================================================================
 
@@ -31,9 +29,11 @@ CREATE TABLE room (
 
 CREATE TABLE subject (
     subject_id    VARCHAR(11)  NOT NULL,
+    major_id      VARCHAR(11)  NOT NULL,
     subject_name  VARCHAR(100) NOT NULL,
 
-    CONSTRAINT pk_subject PRIMARY KEY (subject_id)
+    CONSTRAINT pk_subject       PRIMARY KEY (subject_id),
+    CONSTRAINT fk_subject_major FOREIGN KEY (major_id) REFERENCES major (major_id)
 );
 
 CREATE TABLE tutor_manager (
@@ -68,10 +68,12 @@ CREATE TABLE tutor (
     tutor_id      VARCHAR(11)  NOT NULL,
     manager_id    VARCHAR(11),
     full_name     VARCHAR(100) NOT NULL,
+    email         VARCHAR(100) NOT NULL,
     phone_number  VARCHAR(15),
     expertise     VARCHAR(100) NOT NULL,
 
     CONSTRAINT pk_tutor         PRIMARY KEY (tutor_id),
+    CONSTRAINT uq_tutor_email   UNIQUE (email),
     CONSTRAINT fk_tutor_manager FOREIGN KEY (manager_id) REFERENCES tutor_manager (manager_id)
 );
 
@@ -83,17 +85,20 @@ CREATE TABLE tutor (
 CREATE TABLE session (
     session_id    VARCHAR(11)  NOT NULL,
     tutor_id      VARCHAR(11)  NOT NULL,
+    manager_id    VARCHAR(11),
     subject_id    VARCHAR(11)  NOT NULL,
     room_id       VARCHAR(11),
     topic_title   VARCHAR(150) NOT NULL,
     session_date  TIMESTAMP    NOT NULL,
     max_capacity  INTEGER      DEFAULT 30,
 
-    CONSTRAINT pk_session              PRIMARY KEY (session_id),
-    CONSTRAINT ck_session_max_capacity CHECK (max_capacity > 0),
-    CONSTRAINT fk_session_tutor        FOREIGN KEY (tutor_id)   REFERENCES tutor (tutor_id),
-    CONSTRAINT fk_session_subject      FOREIGN KEY (subject_id) REFERENCES subject (subject_id),
-    CONSTRAINT fk_session_room         FOREIGN KEY (room_id)    REFERENCES room (room_id)
+    CONSTRAINT pk_session                      PRIMARY KEY (session_id),
+    CONSTRAINT ck_session_max_capacity         CHECK (max_capacity > 0),
+    CONSTRAINT ck_session_manager_requires_tutor CHECK (manager_id IS NULL OR tutor_id IS NOT NULL),
+    CONSTRAINT fk_session_tutor                FOREIGN KEY (tutor_id)   REFERENCES tutor (tutor_id),
+    CONSTRAINT fk_session_manager              FOREIGN KEY (manager_id) REFERENCES tutor_manager (manager_id),
+    CONSTRAINT fk_session_subject              FOREIGN KEY (subject_id) REFERENCES subject (subject_id),
+    CONSTRAINT fk_session_room                 FOREIGN KEY (room_id)    REFERENCES room (room_id)
 );
 
 CREATE TABLE learning_material (
@@ -158,9 +163,11 @@ CREATE TABLE feedback (
 -- 5. INDEXES (untuk kolom FK yang belum tercover PK/UNIQUE)
 -- ============================================================================
 
+CREATE INDEX idx_subject_major_id           ON subject (major_id);
 CREATE INDEX idx_student_major_id           ON student (major_id);
 CREATE INDEX idx_tutor_manager_id           ON tutor (manager_id);
 CREATE INDEX idx_session_tutor_id           ON session (tutor_id);
+CREATE INDEX idx_session_manager_id         ON session (manager_id);
 CREATE INDEX idx_session_subject_id         ON session (subject_id);
 CREATE INDEX idx_session_room_id            ON session (room_id);
 CREATE INDEX idx_learning_material_session  ON learning_material (session_id);

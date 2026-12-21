@@ -1,4 +1,4 @@
-import { MessageSquareText, ArrowRight } from 'lucide-react';
+import { MessageSquareText, ArrowRight, ArrowLeftRight } from 'lucide-react';
 import ChibiSprite from './ChibiSprite';
 
 export default function TutorDialogueBox({
@@ -8,6 +8,8 @@ export default function TutorDialogueBox({
   message,
   actionLabel,
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
 }) {
   return (
     <div className="relative bg-[#FFFDF9] border border-[#D8CEB8] rounded-xs p-4 sm:p-5 stationery-shadow">
@@ -34,17 +36,32 @@ export default function TutorDialogueBox({
           <p className="type-body text-[#3A3735]">{message}</p>
         </div>
 
-        {/* Tombol Lanjut Opsional */}
-        {actionLabel && onAction && (
-          <button
-            type="button"
-            onClick={onAction}
-            className="shrink-0 px-4 py-2 rounded-xs bg-[#FDECE2] hover:bg-[#D96B27] text-[#9A3412] hover:text-white border border-[#E8C5B0] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
-          >
-            <span>{actionLabel}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        )}
+        {/* Tombol Aksi */}
+        {(actionLabel && onAction) || (secondaryActionLabel && onSecondaryAction) ? (
+          <div className="shrink-0 flex flex-wrap items-center gap-2">
+            {secondaryActionLabel && onSecondaryAction && (
+              <button
+                type="button"
+                onClick={onSecondaryAction}
+                className="px-3.5 py-2 rounded-xs bg-[#FAF7F2] hover:bg-[#25252B] text-[#25252B] hover:text-[#FFFDF9] border border-[#25252B] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-[#D96B27]" />
+                <span>{secondaryActionLabel}</span>
+              </button>
+            )}
+
+            {actionLabel && onAction && (
+              <button
+                type="button"
+                onClick={onAction}
+                className="px-4 py-2 rounded-xs bg-[#FDECE2] hover:bg-[#D96B27] text-[#9A3412] hover:text-white border border-[#E8C5B0] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <span>{actionLabel}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        ) : null}
       </div>
     </div>
   );

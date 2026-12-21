@@ -58,7 +58,11 @@ router.delete('/managers/:id', async (req, res, next) => {
 // ============================================================================
 router.get('/tutors', async (req, res, next) => {
   try {
-    const result = await pool.query('SELECT * FROM fn_get_tutor()');
+    const result = await pool.query(`
+      SELECT tutor_id, manager_id, full_name, email, phone_number, expertise
+      FROM tutor
+      ORDER BY tutor_id
+    `);
     res.json({ success: true, data: result.rows });
   } catch (err) {
     next(err);
@@ -79,13 +83,15 @@ router.get('/tutors/:id/rating', async (req, res, next) => {
   }
 });
 
+// TUTOR
 router.post('/tutors', async (req, res, next) => {
   try {
-    const { tutor_id, manager_id, full_name, phone_number, expertise } = req.body;
-    await pool.query('CALL sp_tutor_insert($1, $2, $3, $4, $5)', [
+    const { tutor_id, manager_id, full_name, email, phone_number, expertise } = req.body;
+    await pool.query('CALL sp_tutor_insert($1, $2, $3, $4, $5, $6)', [
       tutor_id,
       manager_id || null,
       full_name,
+      email,
       phone_number || null,
       expertise,
     ]);
@@ -97,15 +103,17 @@ router.post('/tutors', async (req, res, next) => {
 
 router.put('/tutors/:id', async (req, res, next) => {
   try {
-    const { manager_id, full_name, phone_number, expertise } = req.body;
-    await pool.query('CALL sp_tutor_update($1, $2, $3, $4, $5)', [
-      req.params.id,
+    const { id } = req.params;
+    const { manager_id, full_name, email, phone_number, expertise } = req.body;
+    await pool.query('CALL sp_tutor_update($1, $2, $3, $4, $5, $6)', [
+      id,
       manager_id || null,
       full_name,
+      email,
       phone_number || null,
       expertise,
     ]);
-    res.json({ success: true, message: 'Profil Tutor berhasil diperbarui.' });
+    res.json({ success: true, message: 'Data tutor berhasil diperbarui.' });
   } catch (err) {
     next(err);
   }
@@ -125,7 +133,19 @@ router.delete('/tutors/:id', async (req, res, next) => {
 // ============================================================================
 router.get('/students', async (req, res, next) => {
   try {
-    const result = await pool.query('SELECT * FROM fn_get_student()');
+    const result = await pool.query(`
+      SELECT
+        s.student_id,
+        s.full_name,
+        s.email,
+        s.phone_number,
+        s.major_id,
+        m.major_name,
+        s.binusian_year
+      FROM student s
+      LEFT JOIN major m ON m.major_id = s.major_id
+      ORDER BY s.student_id
+    `);
     res.json({ success: true, data: result.rows });
   } catch (err) {
     next(err);
@@ -143,23 +163,6 @@ router.get('/students/:id', async (req, res, next) => {
       });
     }
     res.json({ success: true, data: result.rows[0] });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post('/students', async (req, res, next) => {
-  try {
-    const { student_id, full_name, email, phone_number, major_id, binusian_year } = req.body;
-    await pool.query('CALL sp_student_insert($1, $2, $3, $4, $5, $6)', [
-      student_id,
-      full_name,
-      email,
-      phone_number || null,
-      major_id,
-      binusian_year || null,
-    ]);
-    res.status(201).json({ success: true, message: 'Student berhasil ditambahkan.' });
   } catch (err) {
     next(err);
   }
