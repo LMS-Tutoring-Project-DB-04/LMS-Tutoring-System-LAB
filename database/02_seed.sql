@@ -55,12 +55,13 @@ INSERT INTO student (student_id, full_name, email, phone_number, major_id, binus
     ('2902600003', 'Raka Wijaya',            'raka.wijaya@binus.ac.id',     '081322223333', 'MJ004', 29);
 
 -- Dosen pendamping lama + Peer Tutor (Dave & Talitha = Dual Role Student & Tutor)
-INSERT INTO tutor (tutor_id, manager_id, full_name, email, phone_number, expertise) VALUES
-    ('D6747', 'TM001', 'MILKHATUSSYAFAAH TAUFIQ',     'milkhatussyafaah@binus.ac.id', '085745326555', 'Database & Systems (Dosen Pendamping)'),
-    ('D6394', 'TM001', 'ALDIKI FEBRIANTONO',          'aldiki@binus.ac.id',           '085745326666', 'Computational Physics (Dosen Pendamping)'),
-    ('D5707', 'TM002', 'ELIZABETH PASKAHLIA GUNAWAN', 'elizabeth@binus.ac.id',        '085745326777', 'Algorithms & CS (Dosen Pendamping)'),
-    ('T0001', 'TM001', 'Dave Thaddeus Wibowo',        'dave.wibowo@binus.ac.id',      '085745326140', 'Database & Algorithms (Peer Tutor)'),
-    ('T0002', 'TM002', 'Talitha Maysa Nowa',          'talitha.nowa@binus.ac.id',     '082745344140', 'Database, OOP & UI Systems (Peer Tutor)');
+INSERT INTO tutor (tutor_id, manager_id, major_id, full_name, email, phone_number, expertise) VALUES
+    ('D6747', 'TM001', 'MJ001', 'MILKHATUSSYAFAAH TAUFIQ',     'milkhatussyafaah@binus.ac.id', '085745326555', 'Database & Systems (Dosen Pendamping)'),
+    ('D6394', 'TM001', 'MJ001', 'ALDIKI FEBRIANTONO',          'aldiki@binus.ac.id',           '085745326666', 'Computational Physics (Dosen Pendamping)'),
+    ('D5707', 'TM002', 'MJ001', 'ELIZABETH PASKAHLIA GUNAWAN', 'elizabeth@binus.ac.id',        '085745326777', 'Algorithms & CS (Dosen Pendamping)'),
+    ('T0001', 'TM001', 'MJ001', 'Dave Thaddeus Wibowo',        'dave.wibowo@binus.ac.id',      '085745326140', 'Database & Algorithms (Peer Tutor)'),
+    ('T0002', 'TM002', 'MJ001', 'Talitha Maysa Nowa',          'talitha.nowa@binus.ac.id',     '082745344140', 'Database, OOP & UI Systems (Peer Tutor)');
+
 
 -- ============================================================================
 -- 3. SESSION & LEARNING MATERIAL

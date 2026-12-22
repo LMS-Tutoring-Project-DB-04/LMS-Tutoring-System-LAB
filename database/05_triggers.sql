@@ -20,7 +20,7 @@ BEGIN
         RAISE EXCEPTION 'Tutor wajib dipilih sebelum menyimpan jadwal sesi.';
     END IF;
 
-    IF NEW.manager_id IS NOT NULL AND (NEW.tutor_id IS NULL OR TRIM(NEW.tutor_id) = '') THEN
+    IF NEW.advisor_id IS NOT NULL AND (NEW.tutor_id IS NULL OR TRIM(NEW.tutor_id) = '') THEN
         RAISE EXCEPTION 'Dosen pendamping hanya dapat di-assign jika tutor utama sudah dipilih.';
     END IF;
 
@@ -175,7 +175,7 @@ AS $$
 BEGIN
     IF TG_OP = 'UPDATE'
        AND NEW.tutor_id = OLD.tutor_id
-       AND NEW.manager_id IS NOT DISTINCT FROM OLD.manager_id
+       AND NEW.advisor_id IS NOT DISTINCT FROM OLD.advisor_id
        AND NEW.room_id IS NOT DISTINCT FROM OLD.room_id
        AND NEW.session_date = OLD.session_date THEN
         RETURN NEW;
@@ -192,16 +192,16 @@ BEGIN
         RAISE EXCEPTION 'Tutor % sudah memiliki sesi lain pada %', NEW.tutor_id, NEW.session_date;
     END IF;
 
-    IF NEW.manager_id IS NOT NULL THEN
-        PERFORM pg_advisory_xact_lock(hashtext('session-manager:' || NEW.manager_id));
+    IF NEW.advisor_id IS NOT NULL THEN
+        PERFORM pg_advisory_xact_lock(hashtext('session-advisor:' || NEW.advisor_id));
 
         IF EXISTS (
             SELECT 1 FROM session
-            WHERE manager_id   = NEW.manager_id
+            WHERE advisor_id   = NEW.advisor_id
               AND session_date = NEW.session_date
               AND session_id IS DISTINCT FROM NEW.session_id
         ) THEN
-            RAISE EXCEPTION 'Dosen pendamping % sudah mendampingi sesi lain pada %', NEW.manager_id, NEW.session_date;
+            RAISE EXCEPTION 'Dosen pendamping % sudah mendampingi sesi lain pada %', NEW.advisor_id, NEW.session_date;
         END IF;
     END IF;
 
@@ -224,7 +224,7 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_session_no_double_booking ON session;
 CREATE TRIGGER trg_session_no_double_booking
-    BEFORE INSERT OR UPDATE OF tutor_id, manager_id, room_id, session_date ON session
+    BEFORE INSERT OR UPDATE OF tutor_id, advisor_id, room_id, session_date ON session
     FOR EACH ROW EXECUTE FUNCTION trg_fn_session_no_double_booking();
 
 
@@ -287,7 +287,7 @@ CREATE TRIGGER trg_session_capacity_check
 
 -- 6. EC14 - Pendaftaran tidak boleh dilakukan setelah sesi lewat
 --    Catatan: karena tidak ada jam selesai, "lewat" berarti session_date sudah terlewati.
---    Pembandingnya LOCALTIMESTAMP, yaitu jam menurut pengaturan time zone server/database.
+--    Menggunakan waktu WIB (Asia/Jakarta) agar akurat saat di-deploy di Supabase (UTC).
 CREATE OR REPLACE FUNCTION trg_fn_regis_deadline()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -299,7 +299,7 @@ BEGIN
     FROM session
     WHERE session_id = NEW.session_id;
 
-    IF v_session_date IS NOT NULL AND v_session_date <= LOCALTIMESTAMP THEN
+    IF v_session_date IS NOT NULL AND v_session_date <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta') THEN
         RAISE EXCEPTION 'Pendaftaran ditutup: sesi % sudah lewat (waktu sesi %)',
             NEW.session_id, v_session_date;
     END IF;
