@@ -1,4 +1,3 @@
-
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
@@ -61,7 +60,7 @@ router.post('/sessions', async (req, res, next) => {
     const {
       session_id,
       tutor_id,
-      manager_id,
+      advisor_id,
       subject_id,
       room_id,
       topic_title,
@@ -80,7 +79,7 @@ router.post('/sessions', async (req, res, next) => {
         topic_title,
         session_date,
         max_capacity,
-        manager_id || null,
+        advisor_id || null,
       ]
     );
 
@@ -100,7 +99,7 @@ router.put('/sessions/:id', async (req, res, next) => {
 
     const {
       tutor_id,
-      manager_id,
+      advisor_id,
       subject_id,
       room_id,
       topic_title,
@@ -118,7 +117,7 @@ router.put('/sessions/:id', async (req, res, next) => {
         topic_title,
         session_date,
         max_capacity,
-        manager_id || null,
+        advisor_id || null,
       ]
     );
 

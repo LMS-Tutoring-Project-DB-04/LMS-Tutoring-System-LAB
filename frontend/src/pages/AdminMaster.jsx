@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pencil, Trash2, Star, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import { generateId } from '../utils/idGenerator';
@@ -9,6 +9,7 @@ const TABS = [
   { key: 'rooms', label: 'Ruangan' },
   { key: 'subjects', label: 'Mata Kuliah' },
   { key: 'tutors', label: 'Tutor' },
+  { key: 'advisors', label: 'Dosen Pendamping' },
 ];
 
 export default function AdminMaster() {
@@ -17,7 +18,8 @@ export default function AdminMaster() {
   const [rooms, setRooms] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [tutors, setTutors] = useState([]);
-  const [managers, setManagers] = useState([]);
+
+  const [advisorMajorFilter, setAdvisorMajorFilter] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -35,19 +37,17 @@ export default function AdminMaster() {
     async function loadMaster() {
       try {
         setLoading(true);
-        const [mRes, rRes, sRes, tRes, mgRes] = await Promise.all([
+        const [mRes, rRes, sRes, tRes] = await Promise.all([
           apiRequest('/majors'),
           apiRequest('/rooms'),
           apiRequest('/subjects'),
           apiRequest('/tutors'),
-          apiRequest('/managers').catch(() => ({ data: [] })),
         ]);
         if (!isMounted) return;
         setMajors(mRes.data || []);
         setRooms(rRes.data || []);
         setSubjects(sRes.data || []);
         setTutors(tRes.data || []);
-        setManagers(mgRes.data || []);
       } catch (err) {
         if (isMounted) setBanner({ type: 'error', text: err.message });
       } finally {
@@ -61,11 +61,28 @@ export default function AdminMaster() {
     };
   }, [refreshKey]);
 
+  const peerTutors = useMemo(
+    () => tutors.filter((t) => t.tutor_id.startsWith('T')),
+    [tutors]
+  );
+
+  const advisors = useMemo(() => {
+    const list = tutors.filter((t) => t.tutor_id.startsWith('D'));
+    if (!advisorMajorFilter) return list;
+    return list.filter((d) => d.major_id === advisorMajorFilter);
+  }, [tutors, advisorMajorFilter]);
+
   const switchTab = (key) => {
     setTab(key);
     setEditingId('');
     setForm({});
     setBanner({ type: '', text: '' });
+  };
+
+  const getMajorLabel = (item) => {
+    if (item.major_name) return item.major_name;
+    if (!item.major_id) return '—';
+    return majors.find((m) => m.major_id === item.major_id)?.major_name || item.major_id;
   };
 
   const handleSubmit = async (e) => {
@@ -115,7 +132,8 @@ export default function AdminMaster() {
         }
       } else if (tab === 'tutors') {
         const body = {
-          manager_id: form.manager_id || null,
+          manager_id: null,
+          major_id: form.major_id || null,
           full_name: form.full_name?.trim(),
           email: form.email?.trim(),
           phone_number: form.phone_number?.trim() || null,
@@ -129,9 +147,36 @@ export default function AdminMaster() {
             body: JSON.stringify({ tutor_id: generateId('T'), ...body }),
           });
         }
+      } else if (tab === 'advisors') {
+        const rawId = form.tutor_id?.trim().toUpperCase();
+        const advisorId = rawId
+          ? rawId.startsWith('D')
+            ? rawId
+            : `D${rawId}`
+          : generateId('D');
+
+        const body = {
+          manager_id: null,
+          major_id: form.major_id || null,
+          full_name: form.full_name?.trim(),
+          email: form.email?.trim(),
+          phone_number: form.phone_number?.trim() || null,
+          expertise: form.expertise?.trim(),
+        };
+        if (editingId) {
+          await apiRequest(`/tutors/${editingId}`, { method: 'PUT', body: JSON.stringify(body) });
+        } else {
+          await apiRequest('/tutors', {
+            method: 'POST',
+            body: JSON.stringify({ tutor_id: advisorId, ...body }),
+          });
+        }
       }
 
-      setBanner({ type: 'success', text: editingId ? 'Data berhasil diperbarui.' : 'Data baru berhasil ditambahkan.' });
+      setBanner({
+        type: 'success',
+        text: editingId ? 'Data berhasil diperbarui.' : 'Data baru berhasil ditambahkan.',
+      });
       setEditingId('');
       setForm({});
       setRefreshKey((k) => k + 1);
@@ -161,11 +206,15 @@ export default function AdminMaster() {
     }
   };
 
+  const currentTabLabel = TABS.find((t) => t.key === tab)?.label || tab;
+
   return (
     <div className="space-y-6">
       <div className="border-b border-[#D8CEB8] pb-5">
         <span className="type-meta text-[#2E6F65]">ADMIN / MANAGER // MASTER DATA</span>
-        <h1 className="type-section text-[#25252B] mt-1">Manajemen Data Master & Tutor</h1>
+        <h1 className="type-section text-[#25252B] mt-1">
+          Manajemen Data Master, Tutor & Dosen
+        </h1>
       </div>
 
       {banner.text && (
@@ -211,7 +260,9 @@ export default function AdminMaster() {
           <form onSubmit={handleSubmit} className="p-4 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] space-y-3">
             <div className="flex items-center justify-between">
               <span className="type-meta font-semibold text-[#25252B]">
-                {editingId ? `EDIT DATA // ${editingId}` : `TAMBAH ${tab.toUpperCase()} BARU`}
+                {editingId
+                  ? `EDIT DATA // ${editingId}`
+                  : `TAMBAH ${currentTabLabel.toUpperCase()} BARU`}
               </span>
               {editingId && (
                 <button
@@ -297,13 +348,13 @@ export default function AdminMaster() {
             )}
 
             {tab === 'tutors' && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   type="text"
                   required
                   value={form.full_name || ''}
                   onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                  placeholder="Nama Lengkap Tutor"
+                  placeholder="Nama Lengkap Peer Tutor"
                   className="px-3 py-2 rounded-xs bg-white border border-[#D8CEB8] text-xs"
                 />
                 <input
@@ -329,18 +380,63 @@ export default function AdminMaster() {
                   placeholder="No. Telepon (opsional)"
                   className="px-3 py-2 rounded-xs bg-white border border-[#D8CEB8] text-xs"
                 />
+              </div>
+            )}
+
+            {tab === 'advisors' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  disabled={Boolean(editingId)}
+                  value={form.tutor_id || ''}
+                  onChange={(e) => setForm({ ...form, tutor_id: e.target.value })}
+                  placeholder="Kode Dosen (opsional, mis. D6747)"
+                  className="px-3 py-2 rounded-xs bg-white border border-[#D8CEB8] text-xs disabled:opacity-60"
+                />
+                <input
+                  type="text"
+                  required
+                  value={form.full_name || ''}
+                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  placeholder="Nama Lengkap Dosen"
+                  className="px-3 py-2 rounded-xs bg-white border border-[#D8CEB8] text-xs"
+                />
+                <input
+                  type="email"
+                  required
+                  value={form.email || ''}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  placeholder="Email BINUS"
+                  className="px-3 py-2 rounded-xs bg-white border border-[#D8CEB8] text-xs"
+                />
                 <select
-                  value={form.manager_id || ''}
-                  onChange={(e) => setForm({ ...form, manager_id: e.target.value })}
+                  required
+                  value={form.major_id || ''}
+                  onChange={(e) => setForm({ ...form, major_id: e.target.value })}
                   className="px-3 py-2 rounded-xs bg-white border border-[#D8CEB8] text-xs"
                 >
-                  <option value="">-- Tanpa Dosen Pendamping --</option>
-                  {managers.map((mg) => (
-                    <option key={mg.manager_id} value={mg.manager_id}>
-                      {mg.full_name}
+                  <option value="">-- Pilih Jurusan / Ranah --</option>
+                  {majors.map((m) => (
+                    <option key={m.major_id} value={m.major_id}>
+                      {m.major_name}
                     </option>
                   ))}
                 </select>
+                <input
+                  type="text"
+                  required
+                  value={form.expertise || ''}
+                  onChange={(e) => setForm({ ...form, expertise: e.target.value })}
+                  placeholder="Keahlian (mis. Database & Systems)"
+                  className="px-3 py-2 rounded-xs bg-white border border-[#D8CEB8] text-xs"
+                />
+                <input
+                  type="text"
+                  value={form.phone_number || ''}
+                  onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
+                  placeholder="No. Telepon (opsional)"
+                  className="px-3 py-2 rounded-xs bg-white border border-[#D8CEB8] text-xs"
+                />
               </div>
             )}
 
@@ -354,6 +450,30 @@ export default function AdminMaster() {
               </button>
             </div>
           </form>
+
+          {/* Filter khusus tab Dosen Pendamping */}
+          {tab === 'advisors' && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="type-meta text-[#57534E]">
+                Menampilkan {advisors.length} dosen pendamping
+              </span>
+              <div className="flex items-center gap-2">
+                <label className="type-meta text-[#57534E]">FILTER JURUSAN:</label>
+                <select
+                  value={advisorMajorFilter}
+                  onChange={(e) => setAdvisorMajorFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] text-xs focus:outline-none focus:border-[#D96B27]"
+                >
+                  <option value="">Semua Jurusan</option>
+                  {majors.map((m) => (
+                    <option key={m.major_id} value={m.major_id}>
+                      {m.major_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
 
           {/* Tabel Data */}
           {loading ? (
@@ -389,8 +509,15 @@ export default function AdminMaster() {
                         <th className="py-2.5 px-4">ID & Nama</th>
                         <th className="py-2.5 px-4">Email</th>
                         <th className="py-2.5 px-4">Keahlian</th>
-                        <th className="py-2.5 px-4">Manager</th>
                         <th className="py-2.5 px-4">Rating</th>
+                      </>
+                    )}
+                    {tab === 'advisors' && (
+                      <>
+                        <th className="py-2.5 px-4">ID & Nama</th>
+                        <th className="py-2.5 px-4">Jurusan / Ranah</th>
+                        <th className="py-2.5 px-4">Email</th>
+                        <th className="py-2.5 px-4">Keahlian</th>
                       </>
                     )}
                     <th className="py-2.5 px-4 text-right">Aksi</th>
@@ -437,15 +564,16 @@ export default function AdminMaster() {
                     ))}
 
                   {tab === 'tutors' &&
-                    tutors.map((t) => (
+                    peerTutors.map((t) => (
                       <tr key={t.tutor_id} className="hover:bg-[#FAF7F2]">
                         <td className="py-2.5 px-4">
-                          <span className="type-meta text-[#2E6F65] block">{t.tutor_id}</span>
+                          <span className="type-meta text-[#2E6F65] block">
+                            {t.tutor_id} // PEER TUTOR
+                          </span>
                           <p className="font-semibold text-[#25252B]">{t.full_name}</p>
                         </td>
                         <td className="py-2.5 px-4 text-[#57534E]">{t.email}</td>
                         <td className="py-2.5 px-4">{t.expertise}</td>
-                        <td className="py-2.5 px-4 text-[#57534E]">{t.manager_name || '—'}</td>
                         <td className="py-2.5 px-4">
                           {t.avg_rating !== null && t.avg_rating !== undefined ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-[#D96B27]">
@@ -459,6 +587,35 @@ export default function AdminMaster() {
                         <td className="py-2.5 px-4 text-right space-x-1.5">
                           <button type="button" onClick={() => { setEditingId(t.tutor_id); setForm(t); }} className="px-2 py-1 rounded-xs border border-[#D8CEB8] bg-white cursor-pointer"><Pencil className="w-3 h-3" /></button>
                           <button type="button" onClick={() => setDeleteTarget({ endpoint: 'tutors', id: t.tutor_id, label: t.full_name })} className="px-2 py-1 rounded-xs border border-rose-300 text-rose-700 bg-white cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+                        </td>
+                      </tr>
+                    ))}
+
+                  {tab === 'advisors' && advisors.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-6 px-4 text-center text-[#57534E]">
+                        Belum ada dosen pendamping pada jurusan yang dipilih.
+                      </td>
+                    </tr>
+                  )}
+
+                  {tab === 'advisors' &&
+                    advisors.map((d) => (
+                      <tr key={d.tutor_id} className="hover:bg-[#FAF7F2]">
+                        <td className="py-2.5 px-4">
+                          <span className="type-meta text-[#2E6F65] block">
+                            {d.tutor_id} // DOSEN PENDAMPING
+                          </span>
+                          <p className="font-semibold text-[#25252B]">{d.full_name}</p>
+                        </td>
+                        <td className="py-2.5 px-4 text-[#2E6F65] font-medium">
+                          {getMajorLabel(d)}
+                        </td>
+                        <td className="py-2.5 px-4 text-[#57534E]">{d.email}</td>
+                        <td className="py-2.5 px-4">{d.expertise}</td>
+                        <td className="py-2.5 px-4 text-right space-x-1.5">
+                          <button type="button" onClick={() => { setEditingId(d.tutor_id); setForm(d); }} className="px-2 py-1 rounded-xs border border-[#D8CEB8] bg-white cursor-pointer"><Pencil className="w-3 h-3" /></button>
+                          <button type="button" onClick={() => setDeleteTarget({ endpoint: 'tutors', id: d.tutor_id, label: d.full_name })} className="px-2 py-1 rounded-xs border border-rose-300 text-rose-700 bg-white cursor-pointer"><Trash2 className="w-3 h-3" /></button>
                         </td>
                       </tr>
                     ))}

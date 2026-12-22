@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -15,17 +15,35 @@ import { apiRequest } from '../services/api';
 import { generateId } from '../utils/idGenerator';
 import ConfirmModal from '../components/ConfirmModal';
 
-function toDatetimeLocal(isoString) {
-  if (!isoString) return '';
-  const d = new Date(isoString);
+function toDatetimeLocal(isoOrSql) {
+  if (!isoOrSql) return '';
+  const d = new Date(isoOrSql);
   if (Number.isNaN(d.getTime())) return '';
   const tzOffset = d.getTimezoneOffset() * 60000;
   return new Date(d.getTime() - tzOffset).toISOString().slice(0, 16);
 }
 
+// Kirim format lokal 'YYYY-MM-DD HH:mm:ss' agar tidak geser 7 jam (WIB -> UTC)
+function toSqlTimestamp(datetimeLocal) {
+  if (!datetimeLocal) return '';
+  const normalized = datetimeLocal.replace('T', ' ');
+  return normalized.length === 16 ? `${normalized}:00` : normalized;
+}
+
+function formatIndoDateTime(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+}
+
 const EMPTY_FORM = {
   tutor_id: '',
-  manager_id: '',
+  advisor_id: '',
+  major_id: '',
   subject_id: '',
   room_id: '',
   topic_title: '',
@@ -38,7 +56,7 @@ export default function AdminSessions() {
 
   const [sessions, setSessions] = useState([]);
   const [tutors, setTutors] = useState([]);
-  const [managers, setManagers] = useState([]);
+  const [majors, setMajors] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [rooms, setRooms] = useState([]);
 
@@ -49,6 +67,9 @@ export default function AdminSessions() {
 
   const [editingId, setEditingId] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
+  const [showPast, setShowPast] = useState(false);
+  const [recentIds, setRecentIds] = useState([]);
+  const [now, setNow] = useState(() => Date.now());
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -59,17 +80,18 @@ export default function AdminSessions() {
     async function loadAll() {
       try {
         setLoading(true);
-        const [sesRes, tutRes, mgRes, subRes, roomRes] = await Promise.all([
+        const [sesRes, tutRes, majRes, subRes, roomRes] = await Promise.all([
           apiRequest('/sessions'),
           apiRequest('/tutors'),
-          apiRequest('/managers').catch(() => ({ data: [] })),
+          apiRequest('/majors'),
           apiRequest('/subjects'),
           apiRequest('/rooms'),
         ]);
         if (!isMounted) return;
+        setNow(Date.now());
         setSessions(sesRes.data || []);
         setTutors(tutRes.data || []);
-        setManagers(mgRes.data || []);
+        setMajors(majRes.data || []);
         setSubjects(subRes.data || []);
         setRooms(roomRes.data || []);
       } catch (err) {
@@ -85,7 +107,61 @@ export default function AdminSessions() {
     };
   }, [refreshKey]);
 
+  const peerTutors = tutors.filter((t) => t.tutor_id.startsWith('T'));
+  const lecturers = tutors.filter((t) => t.tutor_id.startsWith('D'));
+  const filteredSubjects = form.major_id
+    ? subjects.filter((s) => s.major_id === form.major_id)
+    : [];
   const selectedRoom = rooms.find((r) => r.room_id === form.room_id);
+
+  // Filter daftar sesi: default hanya mendatang + yang baru ditambahkan/diedit
+  const visibleSessions = useMemo(() => {
+    const list = showPast
+      ? [...sessions]
+      : sessions.filter((ses) => {
+          const time = new Date(ses.session_date).getTime();
+          return time >= now || recentIds.includes(ses.session_id);
+        });
+
+    return list.sort((a, b) => {
+      const aRecent = recentIds.includes(a.session_id) ? 1 : 0;
+      const bRecent = recentIds.includes(b.session_id) ? 1 : 0;
+      if (aRecent !== bRecent) return bRecent - aRecent;
+      return new Date(a.session_date).getTime() - new Date(b.session_date).getTime();
+    });
+  }, [sessions, showPast, recentIds, now]);
+
+  const pastCount = useMemo(() => {
+    return sessions.filter((ses) => new Date(ses.session_date).getTime() < now).length;
+  }, [sessions, now]);
+
+  // Pencocokan jadwal bentrok real-time berdasarkan tanggal & jam (YYYY-MM-DDTHH:mm)
+  const conflictWarning = useMemo(() => {
+    if (!form.session_date) return '';
+    const targetSlot = form.session_date.slice(0, 16);
+
+    for (const ses of sessions) {
+      if (editingId && ses.session_id === editingId) continue;
+      const sesSlot = toDatetimeLocal(ses.session_date);
+      if (sesSlot !== targetSlot) continue;
+
+      const timeLabel = formatIndoDateTime(form.session_date);
+
+      if (form.tutor_id && ses.tutor_id === form.tutor_id) {
+        return `Bentrok jadwal Peer Tutor: pada ${timeLabel}, ${ses.tutor_name || ses.tutor} sudah mengajar ${ses.subject_name} ("${ses.topic_title}" — ${ses.session_id}).`;
+      }
+
+      if (form.advisor_id && ses.advisor_id === form.advisor_id) {
+        return `Bentrok jadwal Dosen Pendamping: pada ${timeLabel}, ${ses.advisor_name || ses.advisor_id} sudah mendampingi ${ses.subject_name} ("${ses.topic_title}" — ${ses.session_id}).`;
+      }
+
+      if (form.room_id && ses.room_id === form.room_id) {
+        return `Bentrok ruangan: pada ${timeLabel}, ${ses.room_name || ses.room_id} sedang dipakai untuk ${ses.subject_name} ("${ses.topic_title}" — ${ses.session_id}).`;
+      }
+    }
+
+    return '';
+  }, [form.session_date, form.tutor_id, form.advisor_id, form.room_id, sessions, editingId]);
 
   const resetForm = () => {
     setEditingId('');
@@ -93,10 +169,12 @@ export default function AdminSessions() {
   };
 
   const handleEdit = (ses) => {
+    const matchedSubject = subjects.find((s) => s.subject_id === ses.subject_id);
     setEditingId(ses.session_id);
     setForm({
       tutor_id: ses.tutor_id || '',
-      manager_id: ses.manager_id || '',
+      advisor_id: ses.advisor_id || '',
+      major_id: ses.major_id || matchedSubject?.major_id || '',
       subject_id: ses.subject_id || '',
       room_id: ses.room_id || '',
       topic_title: ses.topic_title || '',
@@ -109,10 +187,18 @@ export default function AdminSessions() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (form.manager_id && !form.tutor_id) {
+    if (form.advisor_id && !form.tutor_id) {
       setBanner({
         type: 'error',
-        text: 'Pilih Tutor utama terlebih dahulu sebelum memilih Dosen Pendamping.',
+        text: 'Pilih Peer Tutor utama terlebih dahulu sebelum memilih Dosen Pendamping.',
+      });
+      return;
+    }
+
+    if (conflictWarning) {
+      setBanner({
+        type: 'error',
+        text: conflictWarning,
       });
       return;
     }
@@ -123,11 +209,11 @@ export default function AdminSessions() {
 
       const payload = {
         tutor_id: form.tutor_id,
-        manager_id: form.manager_id || null,
+        advisor_id: form.advisor_id || null,
         subject_id: form.subject_id,
         room_id: form.room_id || null,
         topic_title: form.topic_title.trim(),
-        session_date: new Date(form.session_date).toISOString(),
+        session_date: toSqlTimestamp(form.session_date),
         max_capacity: Number(form.max_capacity),
       };
 
@@ -136,15 +222,18 @@ export default function AdminSessions() {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
+        setRecentIds((prev) => [editingId, ...prev.filter((id) => id !== editingId)]);
         setBanner({ type: 'success', text: res.message || 'Jadwal sesi berhasil diperbarui.' });
       } else {
+        const newId = generateId('SE');
         const res = await apiRequest('/sessions', {
           method: 'POST',
           body: JSON.stringify({
-            session_id: generateId('SE'),
+            session_id: newId,
             ...payload,
           }),
         });
+        setRecentIds((prev) => [newId, ...prev.filter((id) => id !== newId)]);
         setBanner({ type: 'success', text: res.message || 'Sesi tutoring baru berhasil dibuat.' });
       }
 
@@ -165,6 +254,7 @@ export default function AdminSessions() {
         method: 'DELETE',
       });
       setBanner({ type: 'success', text: res.message || 'Sesi berhasil dihapus.' });
+      setRecentIds((prev) => prev.filter((id) => id !== deleteTarget.session_id));
       if (editingId === deleteTarget.session_id) resetForm();
       setDeleteTarget(null);
       setRefreshKey((k) => k + 1);
@@ -252,8 +342,8 @@ export default function AdminSessions() {
               onChange={(e) => setForm({ ...form, tutor_id: e.target.value })}
               className="w-full px-3 py-2 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] text-xs focus:outline-none focus:border-[#D96B27]"
             >
-              <option value="">-- Pilih Tutor --</option>
-              {tutors.map((t) => (
+              <option value="">-- Pilih Peer Tutor --</option>
+              {peerTutors.map((t) => (
                 <option key={t.tutor_id} value={t.tutor_id}>
                   {t.tutor_id} - {t.full_name} ({t.expertise})
                 </option>
@@ -266,14 +356,33 @@ export default function AdminSessions() {
               DOSEN PENDAMPING (OPSIONAL)
             </label>
             <select
-              value={form.manager_id}
-              onChange={(e) => setForm({ ...form, manager_id: e.target.value })}
+              value={form.advisor_id}
+              onChange={(e) => setForm({ ...form, advisor_id: e.target.value })}
               className="w-full px-3 py-2 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] text-xs focus:outline-none focus:border-[#D96B27]"
             >
               <option value="">-- Tanpa Dosen Pendamping --</option>
-              {managers.map((mg) => (
-                <option key={mg.manager_id} value={mg.manager_id}>
-                  {mg.manager_id} - {mg.full_name}
+              {lecturers.map((d) => (
+                <option key={d.tutor_id} value={d.tutor_id}>
+                  {d.tutor_id} - {d.full_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="type-meta text-[#57534E] block mb-1">JURUSAN *</label>
+            <select
+              required
+              value={form.major_id}
+              onChange={(e) =>
+                setForm({ ...form, major_id: e.target.value, subject_id: '' })
+              }
+              className="w-full px-3 py-2 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] text-xs focus:outline-none focus:border-[#D96B27]"
+            >
+              <option value="">-- Pilih Jurusan --</option>
+              {majors.map((m) => (
+                <option key={m.major_id} value={m.major_id}>
+                  {m.major_name}
                 </option>
               ))}
             </select>
@@ -283,20 +392,23 @@ export default function AdminSessions() {
             <label className="type-meta text-[#57534E] block mb-1">MATA KULIAH *</label>
             <select
               required
+              disabled={!form.major_id}
               value={form.subject_id}
               onChange={(e) => setForm({ ...form, subject_id: e.target.value })}
-              className="w-full px-3 py-2 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] text-xs focus:outline-none focus:border-[#D96B27]"
+              className="w-full px-3 py-2 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] text-xs focus:outline-none focus:border-[#D96B27] disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <option value="">-- Pilih Mata Kuliah --</option>
-              {subjects.map((s) => (
+              <option value="">
+                {form.major_id ? '-- Pilih Mata Kuliah --' : '-- Pilih Jurusan Dulu --'}
+              </option>
+              {filteredSubjects.map((s) => (
                 <option key={s.subject_id} value={s.subject_id}>
-                  {s.subject_name} {s.major_name ? `(${s.major_name})` : ''}
+                  {s.subject_name}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 md:col-span-2">
             <div>
               <label className="type-meta text-[#57534E] block mb-1">RUANGAN</label>
               <select
@@ -328,21 +440,52 @@ export default function AdminSessions() {
           </div>
         </div>
 
+        {conflictWarning && (
+          <div className="p-3 rounded-xs border border-amber-300 bg-amber-50 text-amber-900 text-xs flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+            <span>{conflictWarning}</span>
+          </div>
+        )}
+
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={saving}
-            className="px-4 py-2 rounded-xs bg-[#25252B] hover:bg-[#D96B27] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+            disabled={saving || Boolean(conflictWarning)}
+            className="px-4 py-2 rounded-xs bg-[#25252B] hover:bg-[#D96B27] text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Buat Jadwal Sesi'}
           </button>
         </div>
       </form>
 
+      {/* Filter Tampilan Sesi */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="type-meta text-[#57534E]">
+          {showPast
+            ? `Menampilkan semua sesi (${visibleSessions.length})`
+            : `Menampilkan sesi terbaru & mendatang (${visibleSessions.length})`}
+        </span>
+        {pastCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowPast((v) => !v)}
+            className="px-3 py-1.5 rounded-xs border border-[#D8CEB8] bg-[#FFFDF9] hover:bg-[#F3EDE2] text-xs text-[#25252B] font-medium cursor-pointer"
+          >
+            {showPast
+              ? 'Sembunyikan Riwayat Lampau'
+              : `Tampilkan Riwayat Lampau (${pastCount})`}
+          </button>
+        )}
+      </div>
+
       {/* Tabel Daftar Sesi */}
       <div className="bg-[#FFFDF9] border border-[#D8CEB8] rounded-xs stationery-shadow overflow-x-auto">
         {loading ? (
           <p className="type-body text-[#57534E] p-6 text-center">Memuat jadwal sesi...</p>
+        ) : visibleSessions.length === 0 ? (
+          <p className="type-body text-[#57534E] p-6 text-center">
+            Belum ada sesi mendatang. Buat jadwal baru di atas atau tampilkan riwayat lampau.
+          </p>
         ) : (
           <table className="w-full text-left border-collapse">
             <thead>
@@ -355,69 +498,76 @@ export default function AdminSessions() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E6DEC8] text-xs">
-              {sessions.map((ses) => (
-                <tr key={ses.session_id} className="hover:bg-[#FAF7F2]">
-                  <td className="py-3 px-4">
-                    <span className="type-meta text-[#2E6F65] block">
-                      {ses.session_id} // {ses.subject_name}
-                    </span>
-                    <p className="font-semibold text-[#25252B] text-sm">{ses.topic_title}</p>
-                  </td>
-                  <td className="py-3 px-4 text-[#25252B]">
-                    <p className="font-medium">{ses.tutor_name || ses.tutor}</p>
-                    {ses.manager_name && (
-                      <span className="type-meta text-[#57534E] block mt-0.5">
-                        Pendamping: {ses.manager_name}
+              {visibleSessions.map((ses) => {
+                const isRecent = recentIds.includes(ses.session_id);
+                return (
+                  <tr key={ses.session_id} className="hover:bg-[#FAF7F2]">
+                    <td className="py-3 px-4">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="type-meta text-[#2E6F65]">
+                          {ses.session_id} // {ses.subject_name}
+                        </span>
+                        {isRecent && (
+                          <span className="px-1.5 py-0.5 rounded-xs bg-[#E6F2F0] border border-[#B8D8D2] text-[#2E6F65] text-[10px] font-semibold uppercase tracking-wide">
+                            Baru
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-semibold text-[#25252B] text-sm">{ses.topic_title}</p>
+                    </td>
+                    <td className="py-3 px-4 text-[#25252B]">
+                      <p className="font-medium">{ses.tutor_name || ses.tutor}</p>
+                      {ses.advisor_name && (
+                        <span className="type-meta text-[#57534E] block mt-0.5">
+                          Pendamping: {ses.advisor_name}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-[#57534E] space-y-0.5">
+                      <p className="inline-flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-[#D96B27]" />
+                        {formatIndoDateTime(ses.session_date)}
+                      </p>
+                      <p className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-[#2E6F65]" />
+                        {ses.room_name || 'Online / TBD'}
+                      </p>
+                    </td>
+                    <td className="py-3 px-4 text-[#25252B]">
+                      <span className="inline-flex items-center gap-1 font-medium">
+                        <Users className="w-3.5 h-3.5 text-[#2E6F65]" />
+                        {ses.jumlah_pendaftar || 0} / {ses.kuota_efektif || ses.max_capacity}
                       </span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-[#57534E] space-y-0.5">
-                    <p className="inline-flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-[#D96B27]" />
-                      {new Date(ses.session_date).toLocaleString('id-ID', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
-                    </p>
-                    <p className="flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-[#2E6F65]" />
-                      {ses.room_name || 'Online / TBD'}
-                    </p>
-                  </td>
-                  <td className="py-3 px-4 text-[#25252B]">
-                    <span className="inline-flex items-center gap-1 font-medium">
-                      <Users className="w-3.5 h-3.5 text-[#2E6F65]" />
-                      {ses.jumlah_pendaftar || 0} / {ses.kuota_efektif || ses.max_capacity}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/sessions/${ses.session_id}`)}
-                      className="px-2 py-1 rounded-xs bg-white hover:bg-[#F3EDE2] border border-[#D8CEB8] text-[#25252B] inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <ArrowUpRight className="w-3 h-3" />
-                      Arsip
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(ses)}
-                      className="px-2 py-1 rounded-xs bg-[#FAF7F2] hover:bg-[#F3EDE2] border border-[#D8CEB8] text-[#25252B] inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Pencil className="w-3 h-3" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(ses)}
-                      className="px-2 py-1 rounded-xs bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      Hapus
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/sessions/${ses.session_id}`)}
+                        className="px-2 py-1 rounded-xs bg-white hover:bg-[#F3EDE2] border border-[#D8CEB8] text-[#25252B] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <ArrowUpRight className="w-3 h-3" />
+                        Arsip
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(ses)}
+                        className="px-2 py-1 rounded-xs bg-[#FAF7F2] hover:bg-[#F3EDE2] border border-[#D8CEB8] text-[#25252B] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(ses)}
+                        className="px-2 py-1 rounded-xs bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        Hapus
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

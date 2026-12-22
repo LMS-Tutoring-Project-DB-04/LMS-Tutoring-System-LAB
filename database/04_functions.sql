@@ -288,6 +288,8 @@ $$;
 -- ------------------------------------------------------------------ TUTOR --
 DROP PROCEDURE IF EXISTS sp_tutor_insert(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR);
 DROP PROCEDURE IF EXISTS sp_tutor_update(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR);
+DROP PROCEDURE IF EXISTS sp_tutor_insert(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR);
+DROP PROCEDURE IF EXISTS sp_tutor_update(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR);
 DROP FUNCTION IF EXISTS fn_get_tutor(VARCHAR);
 
 CREATE OR REPLACE PROCEDURE sp_tutor_insert(
@@ -296,13 +298,24 @@ CREATE OR REPLACE PROCEDURE sp_tutor_insert(
     p_full_name    VARCHAR,
     p_email        VARCHAR,
     p_phone_number VARCHAR,
-    p_expertise    VARCHAR
+    p_expertise    VARCHAR,
+    p_major_id     VARCHAR DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    INSERT INTO tutor (tutor_id, manager_id, full_name, email, phone_number, expertise)
-    VALUES (p_tutor_id, p_manager_id, p_full_name, p_email, p_phone_number, p_expertise);
+    INSERT INTO tutor (
+        tutor_id, manager_id, major_id, full_name, email, phone_number, expertise
+    )
+    VALUES (
+        p_tutor_id,
+        NULLIF(TRIM(p_manager_id), ''),
+        NULLIF(TRIM(p_major_id), ''),
+        TRIM(p_full_name),
+        TRIM(p_email),
+        NULLIF(TRIM(p_phone_number), ''),
+        TRIM(p_expertise)
+    );
 END;
 $$;
 
@@ -312,17 +325,19 @@ CREATE OR REPLACE PROCEDURE sp_tutor_update(
     p_full_name    VARCHAR,
     p_email        VARCHAR,
     p_phone_number VARCHAR,
-    p_expertise    VARCHAR
+    p_expertise    VARCHAR,
+    p_major_id     VARCHAR DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
     UPDATE tutor
-    SET manager_id   = p_manager_id,
-        full_name    = p_full_name,
-        email        = p_email,
-        phone_number = p_phone_number,
-        expertise    = p_expertise
+    SET manager_id   = NULLIF(TRIM(p_manager_id), ''),
+        major_id     = NULLIF(TRIM(p_major_id), ''),
+        full_name    = TRIM(p_full_name),
+        email        = TRIM(p_email),
+        phone_number = NULLIF(TRIM(p_phone_number), ''),
+        expertise    = TRIM(p_expertise)
     WHERE tutor_id = p_tutor_id;
 
     IF NOT FOUND THEN
@@ -347,6 +362,8 @@ RETURNS TABLE (
     tutor_id     VARCHAR,
     manager_id   VARCHAR,
     manager_name VARCHAR,
+    major_id     VARCHAR,
+    major_name   VARCHAR,
     full_name    VARCHAR,
     email        VARCHAR,
     phone_number VARCHAR,
@@ -359,6 +376,8 @@ AS $$
     SELECT t.tutor_id,
            t.manager_id,
            tm.full_name AS manager_name,
+           t.major_id,
+           m.major_name,
            t.full_name,
            t.email,
            t.phone_number,
@@ -366,6 +385,7 @@ AS $$
            avgrating(t.tutor_id) AS avg_rating
     FROM tutor t
     LEFT JOIN tutor_manager tm ON tm.manager_id = t.manager_id
+    LEFT JOIN major m          ON m.major_id    = t.major_id
     WHERE p_tutor_id IS NULL OR t.tutor_id = p_tutor_id
     ORDER BY t.tutor_id;
 $$;
@@ -437,6 +457,8 @@ $$;
 -- ---------------------------------------------------------------- SESSION --
 DROP PROCEDURE IF EXISTS sp_session_insert(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TIMESTAMP, INTEGER);
 DROP PROCEDURE IF EXISTS sp_session_update(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TIMESTAMP, INTEGER);
+DROP PROCEDURE IF EXISTS sp_session_insert(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TIMESTAMP, INTEGER, VARCHAR);
+DROP PROCEDURE IF EXISTS sp_session_update(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TIMESTAMP, INTEGER, VARCHAR);
 
 CREATE OR REPLACE PROCEDURE sp_session_insert(
     p_session_id   VARCHAR,
@@ -446,16 +468,16 @@ CREATE OR REPLACE PROCEDURE sp_session_insert(
     p_topic_title  VARCHAR,
     p_session_date TIMESTAMP,
     p_max_capacity INTEGER DEFAULT 30,
-    p_manager_id   VARCHAR DEFAULT NULL
+    p_advisor_id   VARCHAR DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
     INSERT INTO session (
-        session_id, tutor_id, manager_id, subject_id, room_id, topic_title, session_date, max_capacity
+        session_id, tutor_id, advisor_id, subject_id, room_id, topic_title, session_date, max_capacity
     )
     VALUES (
-        p_session_id, p_tutor_id, NULLIF(TRIM(p_manager_id), ''),
+        p_session_id, p_tutor_id, NULLIF(TRIM(p_advisor_id), ''),
         p_subject_id, NULLIF(TRIM(p_room_id), ''), TRIM(p_topic_title), p_session_date, p_max_capacity
     );
 END;
@@ -469,14 +491,14 @@ CREATE OR REPLACE PROCEDURE sp_session_update(
     p_topic_title  VARCHAR,
     p_session_date TIMESTAMP,
     p_max_capacity INTEGER,
-    p_manager_id   VARCHAR DEFAULT NULL
+    p_advisor_id   VARCHAR DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $$
 BEGIN
     UPDATE session
     SET tutor_id     = p_tutor_id,
-        manager_id   = NULLIF(TRIM(p_manager_id), ''),
+        advisor_id   = NULLIF(TRIM(p_advisor_id), ''),
         subject_id   = p_subject_id,
         room_id      = NULLIF(TRIM(p_room_id), ''),
         topic_title  = TRIM(p_topic_title),
