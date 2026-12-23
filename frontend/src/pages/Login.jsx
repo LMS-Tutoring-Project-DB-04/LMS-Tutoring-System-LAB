@@ -279,9 +279,7 @@ export default function Login() {
 
               {/* Supporting Body Text (14-16px, line-height 1.68) */}
               <p className="type-body text-[#3A3735] max-w-132">
-                Tempat diskusi santai namun terarah bareng kakak tingkat dan tutor kampus. Klik
-                kartu identitas tutor di samping untuk melihat profil lengkap, atau masuk untuk
-                mengamankan kuota sesi belajarmu.
+                Kelola jadwal sesi, pendaftaran kuota, materi belajar, sampai presensi dan evaluasi dalam satu tempat. Masuk pakai email kampusmu untuk mulai melihat sesi yang tersedia.
               </p>
 
               {/* Restrained Rectangular Controls */}
@@ -291,7 +289,7 @@ export default function Login() {
                   onClick={focusLoginForm}
                   className="px-5 py-2.5 rounded-xs bg-[#25252B] hover:bg-[#3A3735] text-white text-sm font-medium transition-colors cursor-pointer inline-flex items-center gap-2 stationery-shadow"
                 >
-                  <span>Mulai Masuk Portal</span>
+                  <span>Mulai Masuk </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
                 <button
@@ -338,15 +336,7 @@ export default function Login() {
 
             {/* Existing Tutor Identification Card (Unchanged) */}
             <div className="lg:col-span-5 flex justify-center lg:justify-end">
-              <TutorIdCard
-                onOpenProfile={() => setIsProfileOpen(true)}
-                name="HANA"
-                identity="Peer Tutor"
-                faculty="Computer Science"
-                specialization="Database & Algorithms"
-                status="Active Tutor"
-                code="PT-2026-01"
-              />
+              <TutorIdCard onOpenProfile={() => setIsProfileOpen(true)} />
             </div>
           </div>
         </ArchivalFolder>
@@ -363,7 +353,7 @@ export default function Login() {
               bodyClassName="p-6 sm:p-7"
             >
               <div className="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-dashed border-[#D8CEB8]">
-                <h2 className="type-section text-[#25252B]">Portal Sign In</h2>
+                <h2 className="type-section text-[#25252B]">Sign In</h2>
                 <span className="px-2 py-0.5 rounded-xs bg-[#E6F2F0] border border-[#B8D8D2] text-[#2E6F65] type-meta">
                   AUTO-ROLE
                 </span>
@@ -387,7 +377,7 @@ export default function Login() {
                     htmlFor="email"
                     className="block type-meta text-[#57534E] mb-1.5"
                   >
-                    Email Institusi
+                    Email BINUS
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -417,7 +407,7 @@ export default function Login() {
 
               <div className="mt-5 pt-4 border-t border-[#E6DEC8] flex items-center gap-2 text-xs text-[#57534E]">
                 <CheckCircle2 className="w-4 h-4 text-[#2E6F65] shrink-0" />
-                <span>Terhubung langsung ke database sesi & presensi.</span>
+                <span>Data sesi dan kehadiran tersimpan otomatis.</span>
               </div>
             </ArchivalFolder>
           </div>

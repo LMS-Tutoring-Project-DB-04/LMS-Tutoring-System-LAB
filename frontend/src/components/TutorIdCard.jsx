@@ -5,11 +5,11 @@ import tutorMascot from '../assets/tutor-mascot.png';
 export default function TutorIdCard({
   onOpenProfile,
   name = 'HANA',
-  identity = 'Peer Tutor',
-  faculty = 'Computer Science',
-  specialization = 'Database & Algorithms',
-  status = 'Active Tutor',
-  code = 'PT-2026-01',
+  identity = 'Study Buddy',
+  faculty = 'BINUS @Malang',
+  specialization = 'Jadwal, Kuota & Presensi',
+  status = 'Web Guide',
+  code = 'LMS-2026',
 }) {
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
 
@@ -42,8 +42,8 @@ export default function TutorIdCard({
 
       {/* Pin Stiker Samping */}
       <div className="hidden sm:flex absolute -right-5 top-28 z-30 w-13 h-13 rounded-full bg-[#2E6F65] text-white border-2 border-white shadow-sm rotate-12 flex-col items-center justify-center leading-none pointer-events-none">
-        <span className="font-tech text-[9px] font-bold tracking-widest">ID</span>
-        <span className="font-tech text-[9px] font-bold tracking-widest mt-0.5">PASS</span>
+        <span className="font-tech text-[9px] font-bold tracking-widest">WEB</span>
+        <span className="font-tech text-[9px] font-bold tracking-widest mt-0.5">GUIDE</span>
       </div>
 
       {/* Kartu Utama Interaktif (3D Tilt + Clickable) */}
@@ -59,7 +59,7 @@ export default function TutorIdCard({
         }}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        aria-label={`Buka profil akademik ${name}`}
+        aria-label={`Buka panduan singkat dari ${name}`}
         style={{
           transform: `perspective(900px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
         }}
@@ -76,10 +76,10 @@ export default function TutorIdCard({
               </div>
               <div className="leading-none text-left">
                 <span className="font-tech text-[9px] font-bold tracking-wider uppercase text-[#FDECE2] block">
-                  ACADEMIC PERSONNEL DATABASE
+                  LMS TUTORING
                 </span>
                 <span className="font-tech text-[9px] text-stone-400 tracking-wider block mt-0.5">
-                  TUTOR PROFILE / {code}
+                  STUDENT COMPANION / {code}
                 </span>
               </div>
             </div>
@@ -121,16 +121,16 @@ export default function TutorIdCard({
               {status.toUpperCase()}
             </span>
             <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#1F2937] text-white text-[10px] font-semibold group-hover:bg-[#D96B27] transition-colors">
-              <span>Inspect</span>
+              <span>Lihat</span>
               <ArrowUpRight className="w-3 h-3" />
             </span>
           </div>
 
-          {/* Karakter Tutor Overlapping Batas */}
+          {/* Karakter Maskot Overlapping Batas */}
           <div className="relative z-10 flex justify-center -mt-1">
             <img
               src={tutorMascot}
-              alt={`Karakter Tutor ${name}`}
+              alt={`Maskot ${name}`}
               className="w-60 sm:w-64 h-64 object-cover object-top mix-blend-multiply drop-shadow-xs transition-transform duration-300 group-hover:scale-[1.03]"
             />
           </div>
@@ -142,7 +142,7 @@ export default function TutorIdCard({
             {/* Plat Nama */}
             <div className="-mt-9 bg-linear-to-br from-[#F3EDE2] to-[#E6DEC8] border border-[#1F2937]/25 rounded-xl px-4 py-2.5 shadow-xs shrink-0">
               <span className="font-tech text-[9px] font-bold uppercase tracking-widest text-[#D96B27] block leading-none mb-1">
-                NAME
+                NAMA
               </span>
               <span className="font-display text-2xl font-bold tracking-tight text-[#1F2937] leading-none">
                 {name}
@@ -153,7 +153,7 @@ export default function TutorIdCard({
             <div className="min-w-0 flex-1 grid grid-cols-2 gap-x-2 gap-y-1.5 text-left">
               <div>
                 <span className="font-tech text-[9px] font-bold uppercase tracking-wider text-[#2E6F65] block leading-none">
-                  IDENTITY
+                  PERAN
                 </span>
                 <span className="text-[11px] font-bold text-[#1F2937] truncate block mt-0.5">
                   {identity}
@@ -161,7 +161,7 @@ export default function TutorIdCard({
               </div>
               <div>
                 <span className="font-tech text-[9px] font-bold uppercase tracking-wider text-[#2E6F65] block leading-none">
-                  FACULTY
+                  KAMPUS
                 </span>
                 <span className="text-[11px] font-bold text-[#1F2937] truncate block mt-0.5">
                   {faculty}
@@ -169,7 +169,7 @@ export default function TutorIdCard({
               </div>
               <div className="col-span-2 pt-1 border-t border-[#E6DEC8]">
                 <span className="font-tech text-[9px] font-bold uppercase tracking-wider text-[#57534E] block truncate">
-                  SPECIALIZATION // <strong className="text-[#1F2937]">{specialization}</strong>
+                  SIAP BANTU: <strong className="text-[#1F2937]">{specialization}</strong>
                 </span>
               </div>
             </div>
