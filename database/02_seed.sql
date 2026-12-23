@@ -1,6 +1,5 @@
 -- ============================================================================
---  02 - SEED DATA (data demo)
---  Jalankan SETELAH 01_schema.sql dan SEBELUM 05_triggers.sql.
+--  02 - SEED DATA
 -- ============================================================================
 
 BEGIN;
@@ -20,7 +19,7 @@ INSERT INTO room (room_id, room_name, building, capacity) VALUES
     ('RM003', 'Class 301', 'Kampus Malang B', 40),
     ('RM004', 'Class 302', 'Kampus Malang B', 35);
 
--- 3 mata kuliah per jurusan (total 12 subject)
+-- 3 mata kuliah per jurusan
 INSERT INTO subject (subject_id, major_id, subject_name) VALUES
     -- Computer Science (MJ001)
     ('S0001', 'MJ001', 'Database Technology'),
@@ -54,13 +53,13 @@ INSERT INTO student (student_id, full_name, email, phone_number, major_id, binus
     ('2802600002', 'Andi Pratama',           'andi.pratama@binus.ac.id',    '081311112222', 'MJ003', 28),
     ('2902600003', 'Raka Wijaya',            'raka.wijaya@binus.ac.id',     '081322223333', 'MJ004', 29);
 
--- Dosen pendamping lama + Peer Tutor (Dave & Talitha = Dual Role Student & Tutor)
+-- Dosen pendamping lama + Peer Tutor (Dave & Talitha disini Dual Role Student & Tutor)
 INSERT INTO tutor (tutor_id, manager_id, major_id, full_name, email, phone_number, expertise) VALUES
-    ('D6747', 'TM001', 'MJ001', 'MILKHATUSSYAFAAH TAUFIQ',     'milkhatussyafaah@binus.ac.id', '085745326555', 'Database & Systems (Dosen Pendamping)'),
-    ('D6394', 'TM001', 'MJ001', 'ALDIKI FEBRIANTONO',          'aldiki@binus.ac.id',           '085745326666', 'Computational Physics (Dosen Pendamping)'),
-    ('D5707', 'TM002', 'MJ001', 'ELIZABETH PASKAHLIA GUNAWAN', 'elizabeth@binus.ac.id',        '085745326777', 'Algorithms & CS (Dosen Pendamping)'),
-    ('T0001', 'TM001', 'MJ001', 'Dave Thaddeus Wibowo',        'dave.wibowo@binus.ac.id',      '085745326140', 'Database & Algorithms (Peer Tutor)'),
-    ('T0002', 'TM002', 'MJ001', 'Talitha Maysa Nowa',          'talitha.nowa@binus.ac.id',     '082745344140', 'Database, OOP & UI Systems (Peer Tutor)');
+    ('D6747', 'TM001', 'MJ001', 'MILKHATUSSYAFAAH TAUFIQ',     'milkhatussyafaah@binus.ac.id', '085745326555', 'Database Systems'),
+    ('D6394', 'TM001', 'MJ001', 'ALDIKI FEBRIANTONO',          'aldiki@binus.ac.id',           '085745326666', 'Computational Physics'),
+    ('D5707', 'TM002', 'MJ001', 'ELIZABETH PASKAHLIA GUNAWAN', 'elizabeth@binus.ac.id',        '085745326777', 'Algorithm Design'),
+    ('T0001', 'TM001', 'MJ001', 'Dave Thaddeus Wibowo',        'dave.wibowo@binus.ac.id',      '085745326140', 'Algorithms'),
+    ('T0002', 'TM002', 'MJ001', 'Talitha Maysa Nowa',          'talitha.nowa@binus.ac.id',     '082745344140', 'Database Systems');
 
 
 -- ============================================================================
@@ -120,7 +119,7 @@ INSERT INTO regis (regis_id, student_id, session_id, regis_date, status) VALUES
     ('R0010', '2902570424', 'SE0006', '2026-12-11 08:05:00', 'Confirmed'),
     ('R0011', '2802600002', 'SE0006', '2026-12-11 08:10:00', 'Waiting List'),
 
-    -- Registrasi Sesi Mendatang Lainnya (agar beberapa email punya kelas aktif)
+    -- Registrasi Sesi Mendatang Lainnya
     ('R0013', '2902616974', 'SE0005', '2026-12-18 11:00:00', 'Confirmed'),
     ('R0014', '2902622030', 'SE0007', '2026-12-19 09:30:00', 'Confirmed'),
     ('R0015', '2902600001', 'SE0009', '2026-12-19 14:00:00', 'Confirmed'),
@@ -128,9 +127,9 @@ INSERT INTO regis (regis_id, student_id, session_id, regis_date, status) VALUES
     ('R0017', '2902600003', 'SE0011', '2026-12-20 15:20:00', 'Confirmed');
 
 INSERT INTO attendance (attendance_id, regis_id, check_in_time, status) VALUES
-    ('A0001', 'R0001', NULL,                  'Late'),
-    ('A0002', 'R0002', NULL,                  'Present'),
-    ('A0003', 'R0003', NULL,                  'Present'),
+    ('A0001', 'R0001', '2026-07-05 09:15:00', 'Late'),
+    ('A0002', 'R0002', '2026-08-02 08:55:00', 'Present'),
+    ('A0003', 'R0003', '2026-09-06 08:58:00', 'Present'),
     ('A0004', 'R0004', '2026-09-06 09:00:00', 'Present'),
     ('A0005', 'R0005', '2026-07-05 09:20:00', 'Late'),
     ('A0006', 'R0007', '2026-07-05 08:55:00', 'Present'),
