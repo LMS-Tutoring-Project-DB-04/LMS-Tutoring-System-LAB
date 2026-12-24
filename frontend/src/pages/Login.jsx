@@ -6,6 +6,9 @@ import {
   ArrowRight,
   AlertCircle,
   Mail,
+  Lock,
+  Eye,
+  EyeOff,
   MapPin,
   Sparkles,
   CheckCircle2,
@@ -81,6 +84,8 @@ export default function Login() {
   const emailInputRef = useRef(null);
 
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [publicSessions, setPublicSessions] = useState([]);
@@ -128,8 +133,8 @@ export default function Login() {
     e.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
 
-    if (!normalizedEmail) {
-      setError('Masukkan alamat email institusi Anda.');
+    if (!normalizedEmail || !password) {
+      setError('Masukkan alamat email institusi dan password Anda.');
       return;
     }
 
@@ -137,63 +142,27 @@ export default function Login() {
       setSubmitting(true);
       setError('');
 
-      const [managersRes, tutorsRes, studentsRes] = await Promise.all([
-        apiRequest('/managers'),
-        apiRequest('/tutors'),
-        apiRequest('/students'),
-      ]);
+      const res = await apiRequest('/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password,
+        }),
+      });
 
-      const manager = (managersRes.data || []).find(
-        (m) => m.email?.toLowerCase() === normalizedEmail
-      );
-      const tutor = (tutorsRes.data || []).find(
-        (t) => t.email?.toLowerCase() === normalizedEmail
-      );
-      const student = (studentsRes.data || []).find(
-        (s) => s.email?.toLowerCase() === normalizedEmail
-      );
-
-      const availableRoles = [];
-      if (student) {
-        availableRoles.push({
-          role: 'student',
-          user_id: student.student_id,
-          label: 'Mahasiswa',
-        });
-      }
-      if (tutor) {
-        availableRoles.push({
-          role: 'tutor',
-          user_id: tutor.tutor_id,
-          label: 'Peer Tutor',
-        });
-      }
-      if (manager) {
-        availableRoles.push({
-          role: 'admin',
-          user_id: manager.manager_id,
-          label: 'Admin / Manager',
-        });
-      }
-
-      if (availableRoles.length === 0) {
-        setError('Email tidak ditemukan dalam basis data akademik. Periksa kembali penulisan email Anda.');
+      if (!res?.data) {
+        setError('Respons login tidak valid. Silakan coba lagi.');
         return;
       }
 
-      const primary = availableRoles[0];
-      const majorId = student?.major_id || null;
+      const majorId = res.data.major_id || null;
       const majorName =
-        student?.major_name || (majorId ? MAJOR_FALLBACK[majorId] || majorId : null);
+        res.data.major_name || (majorId ? MAJOR_FALLBACK[majorId] || majorId : null);
 
       login({
-        role: primary.role,
-        user_id: primary.user_id,
-        full_name: student?.full_name || tutor?.full_name || manager?.full_name,
-        email: normalizedEmail,
+        ...res.data,
         major_id: majorId,
         major_name: majorName,
-        availableRoles,
       });
 
       navigate('/dashboard', { replace: true });
@@ -360,8 +329,8 @@ export default function Login() {
               </div>
 
               <p className="type-body text-[#57534E] mb-5">
-                Masukkan email kampus terdaftar. Sistem otomatis menyesuaikan akses Mahasiswa,
-                Tutor, atau Admin.
+                Masukkan email kampus terdaftar dan password. Sistem otomatis menyesuaikan akses
+                Mahasiswa, Tutor, atau Admin.
               </p>
 
               {error && (
@@ -392,6 +361,36 @@ export default function Login() {
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full pl-9 pr-3.5 py-2.5 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] text-sm text-[#25252B] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#D96B27]"
                     />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="password"
+                    className="block type-meta text-[#57534E] mb-1.5"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      placeholder="Masukkan password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full pl-9 pr-10 py-2.5 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] text-sm text-[#25252B] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#D96B27]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#57534E] hover:text-[#25252B] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 </div>
 

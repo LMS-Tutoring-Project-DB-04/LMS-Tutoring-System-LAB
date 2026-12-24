@@ -31,9 +31,20 @@ router.post('/registrations', async (req, res, next) => {
   try {
     const { regis_id, student_id, session_id } = req.body;
     await pool.query('CALL regisstudent($1, $2, $3)', [regis_id, student_id, session_id]);
+
+    const checkRes = await pool.query(
+      'SELECT status FROM regis WHERE regis_id = $1',
+      [regis_id]
+    );
+    const assignedStatus = checkRes.rows[0]?.status || 'Confirmed';
+
     res.status(201).json({
       success: true,
-      message: 'Pendaftaran sesi berhasil diproses.',
+      status: assignedStatus,
+      message:
+        assignedStatus === 'Waiting List'
+          ? 'Kuota penuh. Anda masuk ke antrian Waiting List.'
+          : 'Pendaftaran berhasil! Status Anda: Confirmed.',
     });
   } catch (err) {
     next(err);

@@ -160,7 +160,6 @@ export default function Sessions() {
     ).entries()
   );
 
-  // Filter tahap 1: Jurusan (khusus non-student) & kata kunci pencarian
   const baseFiltered = sessions.filter((ses) => {
     if (!isStudent && majorFilter !== 'ALL' && ses.major_id !== majorFilter) return false;
 
@@ -189,7 +188,6 @@ export default function Sessions() {
       : []),
   ];
 
-  // Filter tahap 2: Tab folder aktif
   const filteredSessions = baseFiltered.filter((ses) => {
     if (archiveTab === 'upcoming') return new Date(ses.session_date) > now;
     if (archiveTab === 'past') return new Date(ses.session_date) <= now;
@@ -207,7 +205,6 @@ export default function Sessions() {
           </h1>
         </div>
 
-        {/* Filter Jurusan (khusus Admin) atau Badge Terkunci (Student / Tutor) + Pencarian */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
           {isStudent ? (
             <span className="px-3 py-2 rounded-xs bg-[#E6F2F0] border border-[#B8D8D2] text-[#2E6F65] type-meta shrink-0">
@@ -263,7 +260,6 @@ export default function Sessions() {
         </div>
       )}
 
-      {/* Map Arsip dengan Folder-Tab Navbar */}
       <div className="relative">
         <div className="flex flex-wrap items-end justify-between gap-2 relative z-10">
           <div className="flex flex-wrap items-end gap-1.5">
@@ -325,7 +321,8 @@ export default function Sessions() {
               {filteredSessions.map((ses) => {
                 const isPast = new Date(ses.session_date) <= now;
                 const capacity = Number(ses.kuota_efektif || ses.max_capacity || 0);
-                const sisaKursi = Math.max(0, capacity - Number(ses.jumlah_pendaftar || 0));
+                const confirmedCount = Number(ses.jumlah_confirmed ?? ses.jumlah_pendaftar ?? 0);
+                const sisaKursi = Math.max(0, capacity - confirmedCount);
                 const reg = regBySessionId[ses.session_id];
                 const alreadyJoined = Boolean(reg);
                 const hasFeedback = Boolean(reg?.feedback_id || reg?.rating);
@@ -393,7 +390,6 @@ export default function Sessions() {
                         </span>
                       </div>
 
-                      {/* Ringkasan ulasan yang sudah dikirim */}
                       {isPast && hasFeedback && (
                         <div className="mt-3 pt-2.5 border-t border-dashed border-[#D8CEB8] flex flex-wrap items-center gap-2 text-xs text-[#57534E]">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs bg-[#FFFDF9] border border-[#D8CEB8] font-semibold text-[#D96B27]">
@@ -405,7 +401,6 @@ export default function Sessions() {
                       )}
                     </div>
 
-                    {/* Tombol Aksi */}
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         type="button"
@@ -423,12 +418,16 @@ export default function Sessions() {
                           onClick={() => handleRegister(ses.session_id)}
                           className={`flex-1 py-2 px-3 rounded-xs text-xs font-semibold transition-colors cursor-pointer ${
                             alreadyJoined
-                              ? 'bg-[#E6F2F0] text-[#2E6F65] border border-[#B8D8D2] cursor-default'
+                              ? reg.status === 'Waiting List'
+                                ? 'bg-[#FDECE2] text-[#9A3412] border border-[#E8C5B0] cursor-default'
+                                : 'bg-[#E6F2F0] text-[#2E6F65] border border-[#B8D8D2] cursor-default'
                               : 'bg-[#D96B27] hover:bg-[#BF5819] text-white'
                           }`}
                         >
                           {alreadyJoined
-                            ? 'Sudah Terdaftar'
+                            ? reg.status === 'Waiting List'
+                              ? 'Dalam Waiting List'
+                              : 'Sudah Confirmed'
                             : registeringId === ses.session_id
                             ? 'Mendaftarkan...'
                             : sisaKursi > 0
@@ -453,7 +452,6 @@ export default function Sessions() {
                       )}
                     </div>
 
-                    {/* Form Inline Rating & Feedback */}
                     {isReviewOpen && (
                       <form
                         onSubmit={(e) => handleSubmitReview(e, reg.regis_id)}

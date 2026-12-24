@@ -67,7 +67,14 @@ export default function Reports() {
     (sum, r) => sum + Number(r.kuota_efektif ?? r.max_capacity ?? 0),
     0
   );
-  const totalEnrolled = rows.reduce((sum, r) => sum + Number(r.jumlah_pendaftar ?? 0), 0);
+  const totalEnrolled = rows.reduce(
+    (sum, r) => sum + Number(r.jumlah_confirmed ?? r.jumlah_pendaftar ?? 0),
+    0
+  );
+  const totalWaitlist = rows.reduce(
+    (sum, r) => sum + Number(r.jumlah_waiting_list ?? 0),
+    0
+  );
   const totalRemaining = Math.max(0, totalCapacity - totalEnrolled);
   const occupancyPct = totalCapacity > 0 ? Math.round((totalEnrolled / totalCapacity) * 100) : 0;
 
@@ -96,11 +103,14 @@ export default function Reports() {
       {/* Kartu Ringkasan KPI */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-[#FFFDF9] border border-[#D8CEB8] border-l-4 border-l-[#25252B] rounded-xs p-5 stationery-shadow">
-          <span className="type-meta text-[#57534E]">TOTAL PENDAFTAR</span>
+          <span className="type-meta text-[#57534E]">TOTAL CONFIRMED</span>
           <p className="text-3xl font-semibold text-[#25252B] mt-2">
             {loading ? '—' : totalEnrolled}
           </p>
-          <p className="text-xs text-[#57534E] mt-1">Dari {rows.length} sesi tercatat</p>
+          <p className="text-xs text-[#57534E] mt-1">
+            Dari {rows.length} sesi tercatat
+            {!loading && totalWaitlist > 0 ? ` (+${totalWaitlist} Waitlist)` : ''}
+          </p>
         </div>
 
         <div className="bg-[#FFFDF9] border border-[#D8CEB8] border-l-4 border-l-[#2E6F65] rounded-xs p-5 stationery-shadow">
@@ -169,7 +179,7 @@ export default function Reports() {
                 <tr className="bg-[#FAF7F2] border-b border-[#D8CEB8] type-meta text-[#57534E]">
                   <th className="py-3 px-4">Sesi & Topik</th>
                   {!isTutor && <th className="py-3 px-4">Tutor</th>}
-                  <th className="py-3 px-4">Pendaftar / Kapasitas</th>
+                  <th className="py-3 px-4">Confirmed / Kapasitas</th>
                   <th className="py-3 px-4">Sisa Kursi</th>
                   <th className="py-3 px-4">Okupansi</th>
                   <th className="py-3 px-4">Rating</th>
@@ -179,7 +189,8 @@ export default function Reports() {
               <tbody className="divide-y divide-[#E6DEC8] text-sm">
                 {rows.map((ses) => {
                   const cap = Number(ses.kuota_efektif ?? ses.max_capacity ?? 0);
-                  const enrolled = Number(ses.jumlah_pendaftar ?? 0);
+                  const enrolled = Number(ses.jumlah_confirmed ?? ses.jumlah_pendaftar ?? 0);
+                  const waitlist = Number(ses.jumlah_waiting_list ?? 0);
                   const remaining = Math.max(0, cap - enrolled);
                   const pct = cap > 0 ? Math.min(100, Math.round((enrolled / cap) * 100)) : 0;
 
@@ -201,6 +212,11 @@ export default function Reports() {
                           <Users className="w-3.5 h-3.5 text-[#2E6F65]" />
                           {enrolled} / {cap}
                         </span>
+                        {waitlist > 0 && (
+                          <span className="block type-meta text-[#9A3412] mt-0.5">
+                            +{waitlist} Waiting List
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <span

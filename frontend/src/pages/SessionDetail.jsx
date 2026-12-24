@@ -49,7 +49,7 @@ export default function SessionDetail() {
   const [allSessions, setAllSessions] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [participants, setParticipants] = useState([]);
-  const [registeredIds, setRegisteredIds] = useState(new Set());
+  const [regStatusBySessionId, setRegStatusBySessionId] = useState({});
 
   const [mainTab, setMainTab] = useState('session'); // 'session' | 'attendance'
   const [loadingSessions, setLoadingSessions] = useState(true);
@@ -84,20 +84,21 @@ export default function SessionDetail() {
         }
 
         const res = await apiRequest(sessionUrl);
-        let activeSet = new Set();
+        const statusMap = {};
 
         if (isStudent && user?.user_id) {
           const regRes = await apiRequest(`/students/${user.user_id}/registrations`);
-          activeSet = new Set(
-            (regRes.data || [])
-              .filter((r) => (r.regis_status ?? r.status) !== 'Cancelled')
-              .map((r) => r.session_id)
-          );
+          (regRes.data || []).forEach((r) => {
+            const st = r.regis_status ?? r.status;
+            if (st !== 'Cancelled') {
+              statusMap[r.session_id] = st;
+            }
+          });
         }
 
         if (!isMounted) return;
         setAllSessions(res.data || []);
-        setRegisteredIds(activeSet);
+        setRegStatusBySessionId(statusMap);
       } catch (err) {
         if (isMounted) setFeedback({ type: 'error', text: err.message });
       } finally {
@@ -307,9 +308,11 @@ export default function SessionDetail() {
   const now = new Date();
   const isPast = new Date(activeSession.session_date) <= now;
   const capacity = Number(activeSession.kuota_efektif || activeSession.max_capacity || 0);
-  const enrolledCount = Number(activeSession.jumlah_pendaftar || 0);
+  const enrolledCount = Number(activeSession.jumlah_confirmed ?? activeSession.jumlah_pendaftar ?? 0);
+  const waitlistBadgeCount = Number(activeSession.jumlah_waiting_list || 0);
   const sisaKursi = Math.max(0, capacity - enrolledCount);
-  const alreadyJoined = registeredIds.has(activeSession.session_id);
+  const myRegStatus = regStatusBySessionId[activeSession.session_id] || null;
+  const alreadyJoined = Boolean(myRegStatus);
 
   const confirmedCount = participants.filter((p) => (p.regis_status ?? p.status) === 'Confirmed').length;
   const waitlistCount = participants.filter((p) => (p.regis_status ?? p.status) === 'Waiting List').length;
@@ -317,7 +320,6 @@ export default function SessionDetail() {
 
   return (
     <div className="space-y-6">
-      {/* Header Mata Kuliah & Tutor */}
       <div className="bg-[#FFFDF9] border border-[#D8CEB8] rounded-xs p-5 sm:p-6 stationery-shadow space-y-4">
         <div className="flex flex-wrap items-start gap-4">
           <button
@@ -387,12 +389,16 @@ export default function SessionDetail() {
               onClick={handleRegister}
               className={`px-4 py-2 rounded-xs text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                 alreadyJoined
-                  ? 'bg-[#E6F2F0] text-[#2E6F65] border border-[#B8D8D2] cursor-default'
+                  ? myRegStatus === 'Waiting List'
+                    ? 'bg-[#FDECE2] text-[#9A3412] border border-[#E8C5B0] cursor-default'
+                    : 'bg-[#E6F2F0] text-[#2E6F65] border border-[#B8D8D2] cursor-default'
                   : 'bg-[#D96B27] hover:bg-[#BF5819] text-white'
               }`}
             >
               {alreadyJoined
-                ? 'Sudah Terdaftar'
+                ? myRegStatus === 'Waiting List'
+                  ? 'Dalam Waiting List'
+                  : 'Sudah Confirmed'
                 : registering
                 ? 'Mendaftarkan...'
                 : sisaKursi > 0
@@ -403,7 +409,6 @@ export default function SessionDetail() {
         </div>
       </div>
 
-      {/* Notifikasi */}
       {feedback.text && (
         <div
           className={`p-3.5 rounded-xs border text-xs flex items-center gap-2.5 ${
@@ -421,7 +426,6 @@ export default function SessionDetail() {
         </div>
       )}
 
-      {/* Main Folder Tabs */}
       <div>
         <div className="flex items-end gap-1.5 relative z-10">
           {[
@@ -454,7 +458,6 @@ export default function SessionDetail() {
         </div>
 
         <div className="bg-[#FFFDF9] border border-[#D8CEB8] rounded-b-xs rounded-tr-xs p-5 sm:p-6 stationery-shadow space-y-5">
-          {/* Strip Sub-Tab Sesi */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {siblingSessions.map((ses, idx) => {
               const isSelected = ses.session_id === activeSession.session_id;
@@ -483,7 +486,6 @@ export default function SessionDetail() {
 
           {mainTab === 'session' ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Kolom Kiri */}
               <div className="lg:col-span-7 space-y-5">
                 <div>
                   <span className="type-meta text-[#2E6F65]">
@@ -538,13 +540,13 @@ export default function SessionDetail() {
                     <span className="type-meta text-[#57534E] block">KAPASITAS & PENDAFTAR</span>
                     <p className="mt-1 font-medium text-[#25252B] inline-flex items-center gap-1.5">
                       <UserCheck className="w-4 h-4 text-[#D96B27]" />
-                      {enrolledCount} / {capacity} Peserta
+                      {enrolledCount} / {capacity} Confirmed
+                      {waitlistBadgeCount > 0 ? ` (+${waitlistBadgeCount} Waitlist)` : ''}
                     </p>
                   </div>
                 </div>
               </div>
 
-              {/* Kolom Kanan: Panel Materi Terracotta (Editable oleh Tutor Pemilik Sesi) */}
               <div className="lg:col-span-5 bg-[#D96B27] text-white rounded-xs p-5 space-y-4 stationery-shadow">
                 <div className="border-b border-white/25 pb-3 flex items-center justify-between gap-2">
                   <div>
@@ -566,7 +568,6 @@ export default function SessionDetail() {
                   )}
                 </div>
 
-                {/* Form Tambah / Edit Materi Khusus Tutor */}
                 {canManageMaterials && showMatForm && (
                   <form
                     onSubmit={handleSaveMaterial}
@@ -687,7 +688,6 @@ export default function SessionDetail() {
               </div>
             </div>
           ) : (
-            /* Tab ATTENDANCE */
             <div className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-xs bg-[#FAF7F2] border border-[#D8CEB8] border-l-4 border-l-[#2E6F65]">

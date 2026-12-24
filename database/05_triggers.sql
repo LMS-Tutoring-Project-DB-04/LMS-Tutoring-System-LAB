@@ -55,7 +55,7 @@ CREATE TRIGGER trg_session_validate_input
 -- TRIGGER
 -- ============================================================================
 
--- 1. Pendaftaran penuh -> otomatis masuk 'Waiting List'
+-- 1. Pendaftaran penuh -> otomatis 'Waiting List' (saat INSERT & validasi UPDATE ke Confirmed)
 CREATE OR REPLACE FUNCTION trg_fn_regis_capacity()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -73,9 +73,14 @@ BEGIN
         SELECT COUNT(*) INTO v_confirmed
         FROM regis
         WHERE session_id = NEW.session_id
-          AND status = 'Confirmed';
+          AND status = 'Confirmed'
+          AND regis_id IS DISTINCT FROM NEW.regis_id;
 
         IF v_confirmed >= v_limit THEN
+            IF TG_OP = 'UPDATE' THEN
+                RAISE EXCEPTION 'Kuota sesi % sudah penuh (%/%). Tidak dapat mengubah status menjadi Confirmed.',
+                    NEW.session_id, v_confirmed, v_limit;
+            END IF;
             NEW.status := 'Waiting List';
         END IF;
     END IF;
@@ -86,11 +91,11 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_regis_capacity ON regis;
 CREATE TRIGGER trg_regis_capacity
-    BEFORE INSERT ON regis
+    BEFORE INSERT OR UPDATE OF status ON regis
     FOR EACH ROW EXECUTE FUNCTION trg_fn_regis_capacity();
 
 
--- 2. Ada pendaftar 'Confirmed' yang batal -> antrian Waiting List tertua naik
+-- 2. Pendaftar Confirmed batal (DELETE) atau turun ke Waiting List (UPDATE) -> antrian tertua naik
 CREATE OR REPLACE FUNCTION trg_fn_regis_promote_waitlist()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -99,7 +104,7 @@ DECLARE
     v_confirmed  INTEGER;
     v_limit      INTEGER;
 BEGIN
-    IF OLD.status = 'Confirmed' THEN
+    IF OLD.status = 'Confirmed' AND (TG_OP = 'DELETE' OR NEW.status IS DISTINCT FROM 'Confirmed') THEN
         v_limit := fn_session_limit(OLD.session_id);
 
         SELECT COUNT(*) INTO v_confirmed
@@ -127,7 +132,7 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_regis_promote_waitlist ON regis;
 CREATE TRIGGER trg_regis_promote_waitlist
-    AFTER DELETE ON regis
+    AFTER DELETE OR UPDATE OF status ON regis
     FOR EACH ROW EXECUTE FUNCTION trg_fn_regis_promote_waitlist();
 
 
@@ -165,9 +170,6 @@ CREATE TRIGGER trg_attendance_validate
 
 
 -- 4. EC12 - Ruangan, tutor, dan dosen pendamping tidak boleh dobel jadwal
---    Catatan: tabel session hanya punya satu kolom waktu (session_date) tanpa jam
---    selesai, jadi "dobel" berarti tutor, dosen pendamping, atau ruangan yang sama
---    pada session_date yang persis sama.
 CREATE OR REPLACE FUNCTION trg_fn_session_no_double_booking()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -229,8 +231,6 @@ CREATE TRIGGER trg_session_no_double_booking
 
 
 -- 5. EC13 - Kuota sesi tidak boleh melebihi kapasitas ruangan
---    Tambahan (satu blok kecil di akhir fungsi): saat UPDATE, kuota efektif tidak
---    boleh turun di bawah jumlah pendaftar Confirmed. Hapus blok itu jika tidak diinginkan.
 CREATE OR REPLACE FUNCTION trg_fn_session_capacity_check()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -240,7 +240,6 @@ DECLARE
     v_limit          INTEGER;
     v_confirmed      INTEGER;
 BEGIN
-    -- saat UPDATE, periksa hanya jika ruangan atau kuota berubah
     IF TG_OP = 'UPDATE'
        AND NEW.room_id IS NOT DISTINCT FROM OLD.room_id
        AND NEW.max_capacity IS NOT DISTINCT FROM OLD.max_capacity THEN
@@ -258,7 +257,6 @@ BEGIN
             NEW.max_capacity, NEW.room_id, v_room_capacity;
     END IF;
 
-    -- tambahan: kuota efektif tidak boleh di bawah jumlah pendaftar Confirmed
     IF TG_OP = 'UPDATE' THEN
         v_limit := LEAST(NEW.max_capacity, v_room_capacity);
 
@@ -285,9 +283,7 @@ CREATE TRIGGER trg_session_capacity_check
     FOR EACH ROW EXECUTE FUNCTION trg_fn_session_capacity_check();
 
 
--- 6. EC14 - Pendaftaran tidak boleh dilakukan setelah sesi lewat
---    Catatan: karena tidak ada jam selesai, "lewat" berarti session_date sudah terlewati.
---    Menggunakan waktu WIB (Asia/Jakarta) agar akurat saat di-deploy di Supabase (UTC).
+-- 6. EC14 - Pendaftaran tidak boleh dilakukan setelah sesi lewat (WIB / Asia/Jakarta)
 CREATE OR REPLACE FUNCTION trg_fn_regis_deadline()
 RETURNS TRIGGER
 LANGUAGE plpgsql

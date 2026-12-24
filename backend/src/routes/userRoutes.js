@@ -1,4 +1,5 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const router = express.Router();
 const pool = require('../config/db');
 
@@ -202,6 +203,84 @@ router.delete('/students/:id', async (req, res, next) => {
   try {
     await pool.query('CALL sp_student_delete($1)', [req.params.id]);
     res.json({ success: true, message: 'Student berhasil dihapus.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================================
+// 4. AUTHENTICATION (POST /api/login)
+// ============================================================================
+router.post('/login', async (req, res, next) => {
+  try {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email dan password wajib diisi.',
+      });
+    }
+
+    const [managersRes, tutorsRes, studentsRes] = await Promise.all([
+      pool.query(
+        'SELECT manager_id, full_name, email, password_hash FROM tutor_manager WHERE LOWER(email) = $1 LIMIT 1',
+        [email]
+      ),
+      pool.query(
+        'SELECT tutor_id, full_name, email, password_hash FROM tutor WHERE LOWER(email) = $1 LIMIT 1',
+        [email]
+      ),
+      pool.query(
+        `SELECT s.student_id, s.full_name, s.email, s.major_id, m.major_name, s.password_hash
+         FROM student s
+         LEFT JOIN major m ON m.major_id = s.major_id
+         WHERE LOWER(s.email) = $1
+         LIMIT 1`,
+        [email]
+      ),
+    ]);
+
+    const manager = managersRes.rows[0];
+    const tutor = tutorsRes.rows[0];
+    const student = studentsRes.rows[0];
+
+    const availableRoles = [];
+
+    if (student?.password_hash && (await bcrypt.compare(password, student.password_hash))) {
+      availableRoles.push({ role: 'student', user_id: student.student_id, label: 'Mahasiswa' });
+    }
+    if (tutor?.password_hash && (await bcrypt.compare(password, tutor.password_hash))) {
+      availableRoles.push({ role: 'tutor', user_id: tutor.tutor_id, label: 'Peer Tutor' });
+    }
+    if (manager?.password_hash && (await bcrypt.compare(password, manager.password_hash))) {
+      availableRoles.push({ role: 'admin', user_id: manager.manager_id, label: 'Admin / Manager' });
+    }
+
+    if (availableRoles.length === 0) {
+      return res.status(401).json({
+        success: false,
+        message: 'Email atau password salah.',
+      });
+    }
+
+    const primary = availableRoles[0];
+    const profileMap = { student, tutor, admin: manager };
+    const activeProfile = profileMap[primary.role];
+
+    return res.json({
+      success: true,
+      data: {
+        role: primary.role,
+        user_id: primary.user_id,
+        full_name: activeProfile.full_name,
+        email: activeProfile.email.toLowerCase(),
+        major_id: student?.major_id || null,
+        major_name: student?.major_name || null,
+        availableRoles,
+      },
+    });
   } catch (err) {
     next(err);
   }

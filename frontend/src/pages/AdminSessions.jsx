@@ -114,7 +114,6 @@ export default function AdminSessions() {
     : [];
   const selectedRoom = rooms.find((r) => r.room_id === form.room_id);
 
-  // Filter daftar sesi: default hanya mendatang + yang baru ditambahkan/diedit
   const visibleSessions = useMemo(() => {
     const list = showPast
       ? [...sessions]
@@ -135,7 +134,6 @@ export default function AdminSessions() {
     return sessions.filter((ses) => new Date(ses.session_date).getTime() < now).length;
   }, [sessions, now]);
 
-  // Pencocokan jadwal bentrok real-time berdasarkan tanggal & jam (YYYY-MM-DDTHH:mm)
   const conflictWarning = useMemo(() => {
     if (!form.session_date) return '';
     const targetSlot = form.session_date.slice(0, 16);
@@ -289,7 +287,6 @@ export default function AdminSessions() {
         </div>
       )}
 
-      {/* Form Tambah / Edit Sesi */}
       <form
         onSubmit={handleSubmit}
         className="bg-[#FFFDF9] border border-[#D8CEB8] rounded-xs p-5 stationery-shadow space-y-4"
@@ -458,7 +455,6 @@ export default function AdminSessions() {
         </div>
       </form>
 
-      {/* Filter Tampilan Sesi */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="type-meta text-[#57534E]">
           {showPast
@@ -478,7 +474,6 @@ export default function AdminSessions() {
         )}
       </div>
 
-      {/* Tabel Daftar Sesi */}
       <div className="bg-[#FFFDF9] border border-[#D8CEB8] rounded-xs stationery-shadow overflow-x-auto">
         {loading ? (
           <p className="type-body text-[#57534E] p-6 text-center">Memuat jadwal sesi...</p>
@@ -536,8 +531,13 @@ export default function AdminSessions() {
                     <td className="py-3 px-4 text-[#25252B]">
                       <span className="inline-flex items-center gap-1 font-medium">
                         <Users className="w-3.5 h-3.5 text-[#2E6F65]" />
-                        {ses.jumlah_pendaftar || 0} / {ses.kuota_efektif || ses.max_capacity}
+                        {ses.jumlah_confirmed ?? ses.jumlah_pendaftar ?? 0} / {ses.kuota_efektif || ses.max_capacity}
                       </span>
+                      {Number(ses.jumlah_waiting_list || 0) > 0 && (
+                        <span className="block type-meta text-[#9A3412] mt-0.5">
+                          +{ses.jumlah_waiting_list} Waiting List
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                       <button
